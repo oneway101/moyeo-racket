@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Hero } from '../../components/Hero'
+import { Splash } from '../../components/Splash'
 import {
   CAPACITY_MAX, OPEN_DAYS_MAX, PLACE_MAX, TITLE_MAX, useMeetings,
   type CloseRule, type Meeting, type OpenRule, type Template,
@@ -107,8 +108,14 @@ function DateTimeFields(props: {
   )
 }
 
-/** 새 모임, 모임 수정, 정기 모임 등록과 수정. 입력 항목이 같다 */
+/** 새 모임, 모임 수정, 정기 모임 등록과 수정. 고칠 모임을 서버에서 다 불러온 뒤에 입력 칸을 채운다 */
 export function MeetingFormPage() {
+  const { loading } = useMeetings()
+  if (loading) return <Splash />
+  return <MeetingForm />
+}
+
+function MeetingForm() {
   const { id, tid } = useParams()
   const [params] = useSearchParams()
   const { getMeeting, createMeeting, updateMeeting, getTemplate, createTemplate, updateTemplate, now } = useMeetings()
@@ -120,6 +127,7 @@ export function MeetingFormPage() {
     initialForm(editing ?? (template ? templateAsMeeting(template) : null), template, params.get('regular') === '1'),
   )
   const set = (patch: Partial<Form>) => setF((prev) => ({ ...prev, ...patch }))
+  const [busy, setBusy] = useState(false)
 
   if (id && !editing) return <Navigate to="/admin/meetings" replace />
   if (tid && !template) return <Navigate to="/admin/regular" replace />
@@ -176,8 +184,9 @@ export function MeetingFormPage() {
     f.title.trim().length > 0 && !!at && !!opensAt && !!closesAt && !minError && !capError && !timeError &&
     !endError && !(f.regular && f.hasEnd && !f.endDate)
 
-  const submit = () => {
-    if (!ready || !at || !opensAt || !closesAt) return
+  const submit = async () => {
+    if (!ready || !at || !opensAt || !closesAt || busy) return
+    setBusy(true)
     const input = {
       title: f.title.trim(), at, place: f.place.trim(), capacity: cap, minPeople: minP,
       openRule: f.openRule, opensAt, closeRule: f.closeRule, closesAt,
@@ -190,13 +199,14 @@ export function MeetingFormPage() {
         openRule: f.openRule, openOffset: t(at) - t(opensAt), closeRule: f.closeRule, closeOffset: t(at) - t(closesAt),
         guestAllowed: f.guestOn, guestInCapacity: guestCapOn,
       }
-      if (template) updateTemplate(template.id, regularInput)
-      else createTemplate(regularInput)
-      navigate('/admin/regular', { replace: true, state: { toast: template ? '정기 모임을 고쳤어요' : '정기 모임을 등록했어요' } })
+      const saved = template ? await updateTemplate(template.id, regularInput) : await createTemplate(regularInput)
+      setBusy(false)
+      if (saved) navigate('/admin/regular', { replace: true, state: { toast: template ? '정기 모임을 고쳤어요' : '정기 모임을 등록했어요' } })
       return
     }
-    if (editing) updateMeeting(editing.id, input)
-    else createMeeting(input)
+    const saved = editing ? await updateMeeting(editing.id, input) : await createMeeting(input)
+    setBusy(false)
+    if (!saved) return
     if (editing) navigate(`/admin/meetings/${editing.id}`, { replace: true })
     else navigate('/admin/meetings', { replace: true, state: { toast: '모임을 만들었어요' } })
   }
@@ -214,7 +224,7 @@ export function MeetingFormPage() {
         className="section"
         onSubmit={(e) => {
           e.preventDefault()
-          submit()
+          void submit()
         }}
       >
         {template && (
@@ -414,7 +424,7 @@ export function MeetingFormPage() {
           </div>
         </div>
 
-        <button type="submit" className="btn btn--primary" disabled={!ready}>
+        <button type="submit" className="btn btn--primary" disabled={!ready || busy}>
           {editing || template ? '저장' : f.regular ? '정기 모임 등록' : '모임 만들기'}
         </button>
       </form>

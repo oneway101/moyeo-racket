@@ -13,9 +13,13 @@ export function ClubEnterPage() {
   const [notFound, setNotFound] = useState(false)
   const codeOk = code.length === CODE_LENGTH
 
-  const find = () => {
-    if (!codeOk) return
-    if (findByCode(code)) navigate(`/join/${code}`)
+  const [busy, setBusy] = useState(false)
+  const find = async () => {
+    if (!codeOk || busy) return
+    setBusy(true)
+    const club = await findByCode(code)
+    setBusy(false)
+    if (club) navigate(`/join/${code}`)
     else setNotFound(true)
   }
 
@@ -57,8 +61,8 @@ export function ClubEnterPage() {
             클럽 운영진에게 받은 여섯 자리 코드를 적어 주세요. 초대 링크로 들어오면 코드를 적지 않아도 돼요.
           </span>
         )}
-        <button type="submit" className="btn btn--primary" disabled={!codeOk}>
-          클럽 찾기
+        <button type="submit" className="btn btn--primary" disabled={!codeOk || busy}>
+          {busy ? '찾는 중…' : '클럽 찾기'}
         </button>
       </form>
       <span className="grow" />

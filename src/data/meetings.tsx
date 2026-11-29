@@ -1,12 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useClubs } from './clubs'
 import { upcomingDates, type Repeat } from './recurrence'
+import { call, supabase, useVersion } from './supabase'
 import { kstParts, kstToIso, todayKst } from './time'
 
-/**
- * 모임(참석 투표). 지금은 이 브라우저에만 저장하는 가짜 데이터이고,
- * 나중에 같은 모양의 함수로 실제 데이터베이스에 연결한다.
- */
+/** 모임(참석 투표)과 정기 모임. 서버에서 읽고, 바꿀 때는 서버의 쓰기 함수를 부른다 */
 
 export const TITLE_MAX = 50
 export const PLACE_MAX = 100
@@ -47,8 +45,6 @@ export interface Meeting extends MeetingInput {
   occurrence?: string
 }
 
-type Stored = Omit<Meeting, 'status'>
-
 /** 정기 모임 설정. 회차마다 투표 시작 시각이 되면 이 설정으로 모임이 만들어진다 */
 export interface TemplateInput {
   title: string
@@ -74,8 +70,6 @@ export interface Template extends TemplateInput {
   clubId: string
   /** 건너뛰기로 한 회차 날짜 */
   skips: string[]
-  /** 이미 모임이 만들어진 회차 날짜. 한 회차에 모임은 하나만 만든다 */
-  made: string[]
 }
 
 /** 정기 모임의 한 회차 */
@@ -90,69 +84,31 @@ export interface Occurrence {
 }
 
 interface MeetingsValue {
+  loading: boolean
   /** 지금 보는 클럽의 모임 */
   meetings: Meeting[]
   getMeeting: (id: string) => Meeting | null
   /** 지금 시각. 30초마다 바뀐다 */
   now: number
-  createMeeting: (input: MeetingInput) => string
-  updateMeeting: (id: string, input: MeetingInput) => void
+  createMeeting: (input: MeetingInput) => Promise<string | null>
+  updateMeeting: (id: string, input: MeetingInput) => Promise<boolean>
   /** 진행 중인 모임을 지금 마감한다 */
-  closeNow: (id: string) => void
+  closeNow: (id: string) => Promise<boolean>
   /** 모임을 지운다. 되돌릴 수 없다 */
-  deleteMeeting: (id: string) => void
+  deleteMeeting: (id: string) => Promise<boolean>
 
-  /** 지금 보는 클럽의 정기 모임 */
+  /** 지금 보는 클럽의 정기 모임 (운영진에게만 보인다) */
   templates: Template[]
   getTemplate: (id: string) => Template | null
   /** 다가오는 회차. 모임 시각이 지나지 않은 것부터 count개 */
   upcomingOf: (template: Template, count: number) => Occurrence[]
-  createTemplate: (input: TemplateInput) => string
+  createTemplate: (input: TemplateInput) => Promise<boolean>
   /** 정기 모임 설정을 고친다. 이미 만들어진 모임은 바뀌지 않는다 */
-  updateTemplate: (id: string, input: TemplateInput) => void
+  updateTemplate: (id: string, input: TemplateInput) => Promise<boolean>
   /** 회차 건너뛰기와 그 취소. 모임이 만들어지기 전에만 고를 수 있다 */
-  setSkip: (id: string, date: string, skip: boolean) => void
+  setSkip: (id: string, date: string, skip: boolean) => Promise<boolean>
   /** 모임 중단. 정기 모임과 아직 모임 시각이 지나지 않은 모임을 모두 지운다 */
-  stopTemplate: (id: string) => void
-}
-
-const TEMPLATES_KEY = 'moyeo.templates.v1'
-
-function loadTemplates(): Template[] {
-  try {
-    const raw = localStorage.getItem(TEMPLATES_KEY)
-    if (raw) return JSON.parse(raw) as Template[]
-  } catch {
-    // 아래에서 빈 목록으로 시작한다
-  }
-  return []
-}
-
-/** 정기 모임의 그 회차 일시 */
-function occurrenceTimes(t: TemplateInput, date: string) {
-  const at = kstToIso(date, kstParts(t.firstAt).time) ?? t.firstAt
-  const ms = new Date(at).getTime()
-  return { at, opensAt: new Date(ms - t.openOffset).toISOString(), closesAt: new Date(ms - t.closeOffset).toISOString() }
-}
-
-const STORAGE_KEY = 'moyeo.meetings.v1'
-
-function load(): Stored[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return JSON.parse(raw) as Stored[]
-  } catch {
-    // 아래에서 빈 목록으로 시작한다
-  }
-  return []
-}
-
-function save(data: unknown, key: string = STORAGE_KEY) {
-  try {
-    localStorage.setItem(key, JSON.stringify(data))
-  } catch {
-    // 저장소를 쓸 수 없으면 새로고침할 때 사라진다
-  }
+  stopTemplate: (id: string) => Promise<boolean>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -162,15 +118,66 @@ export function statusOf(m: { opensAt: string; closesAt: string }, now: number):
   return 'closed'
 }
 
+const asRule = <T,>(v: string): T => (v === 'custom' ? v : Number(v)) as T
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function toMeeting(r: any, now: number): Meeting {
+  const m = {
+    id: r.id, clubId: r.club_id, title: r.title, at: r.at, place: r.place, capacity: r.capacity, minPeople: r.min_people,
+    openRule: asRule<OpenRule>(r.open_rule), opensAt: r.opens_at, closeRule: asRule<CloseRule>(r.close_rule), closesAt: r.closes_at,
+    guestAllowed: r.guest_allowed, guestInCapacity: r.guest_in_capacity,
+    templateId: r.template_id ?? undefined, occurrence: r.occurrence ?? undefined,
+  }
+  return { ...m, status: statusOf(m, now) }
+}
+
+/** "3 days 04:00:00" 같은 기간 글자를 밀리초로 */
+function intervalMs(v: string): number {
+  const days = /(-?\d+) days?/.exec(v)?.[1] ?? '0'
+  const [h = '0', mi = '0', s = '0'] = (/(-?\d+):(\d+):(\d+(?:\.\d+)?)/.exec(v)?.slice(1) ?? [])
+  return ((Number(days) * 24 + Number(h)) * 3600 + Number(mi) * 60 + Number(s)) * 1000
+}
+
+function toTemplate(r: any): Template {
+  return {
+    id: r.id, clubId: r.club_id, title: r.title, firstAt: r.first_at, repeat: r.repeat, endDate: r.end_date, place: r.place,
+    capacity: r.capacity, minPeople: r.min_people, openRule: asRule<OpenRule>(r.open_rule), openOffset: intervalMs(r.open_offset),
+    closeRule: asRule<CloseRule>(r.close_rule), closeOffset: intervalMs(r.close_offset), guestAllowed: r.guest_allowed,
+    guestInCapacity: r.guest_in_capacity, skips: r.skips ?? [],
+  }
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+const meetingPayload = (m: MeetingInput) => ({
+  title: m.title, at: m.at, place: m.place, capacity: m.capacity, min_people: m.minPeople, open_rule: String(m.openRule),
+  opens_at: m.opensAt, close_rule: String(m.closeRule), closes_at: m.closesAt, guest_allowed: m.guestAllowed,
+  guest_in_capacity: m.guestInCapacity,
+})
+
+const templatePayload = (t: TemplateInput) => ({
+  title: t.title, first_at: t.firstAt, repeat: t.repeat, end_date: t.endDate, place: t.place, capacity: t.capacity,
+  min_people: t.minPeople, open_rule: String(t.openRule), open_offset_ms: t.openOffset, close_rule: String(t.closeRule),
+  close_offset_ms: t.closeOffset, guest_allowed: t.guestAllowed, guest_in_capacity: t.guestInCapacity,
+})
+
+/** 정기 모임의 그 회차 일시 */
+function occurrenceTimes(t: TemplateInput, date: string) {
+  const at = kstToIso(date, kstParts(t.firstAt).time) ?? t.firstAt
+  const ms = new Date(at).getTime()
+  return { at, opensAt: new Date(ms - t.openOffset).toISOString(), closesAt: new Date(ms - t.closeOffset).toISOString() }
+}
+
 const MeetingsContext = createContext<MeetingsValue | null>(null)
 
 export function MeetingsProvider({ children }: { children: ReactNode }) {
   const { current } = useClubs()
-  const [data, setData] = useState<Stored[]>(load)
+  const version = useVersion()
   const [now, setNow] = useState(() => Date.now())
-  const latest = useRef(data)
-  const [templates, setTemplates] = useState<Template[]>(loadTemplates)
-  const latestTemplates = useRef(templates)
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  const [rows, setRows] = useState<{ club: string | null; meetings: any[]; templates: any[] }>({ club: null, meetings: [], templates: [] })
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+  const clubId = current?.id ?? null
+  const isAdmin = current?.role === 'admin'
 
   // 시작과 마감이 시각에 따라 바뀌므로 주기적으로 다시 계산한다
   useEffect(() => {
@@ -178,86 +185,40 @@ export function MeetingsProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer)
   }, [])
 
-  const update = useCallback((change: (prev: Stored[]) => Stored[]) => {
-    const next = change(latest.current)
-    latest.current = next
-    save(next)
-    setData(next)
-    setNow(Date.now())
-  }, [])
-
-  const updateTemplates = useCallback((change: (prev: Template[]) => Template[]) => {
-    const next = change(latestTemplates.current)
-    latestTemplates.current = next
-    save(next, TEMPLATES_KEY)
-    setTemplates(next)
-  }, [])
-
-  // 회차마다 투표 시작 시각이 되면 모임을 만든다. 마감 전인 회차만 만들고, 한 회차에 하나뿐이다.
-  // 지금은 앱이 열려 있을 때 실행하고, 나중에는 서버가 1분마다 실행한다
   useEffect(() => {
-    const due: { tid: string; meeting: Stored }[] = []
-    const today = todayKst(now)
-    for (const t of templates) {
-      // 투표는 모임 14일 전보다 일찍 열리지 않으므로 앞으로 3주 안의 회차만 보면 된다
-      for (const date of upcomingDates(kstParts(t.firstAt).date, t.repeat, t.endDate, today, 4)) {
-        if (t.made.includes(date) || t.skips.includes(date)) continue
-        const times = occurrenceTimes(t, date)
-        if (now < new Date(times.opensAt).getTime() || now >= new Date(times.closesAt).getTime()) continue
-        due.push({
-          tid: t.id,
-          meeting: {
-            id: `mt-${t.id}-${date}`, clubId: t.clubId, templateId: t.id, occurrence: date,
-            title: t.title, place: t.place, capacity: t.capacity, minPeople: t.minPeople,
-            openRule: t.openRule, closeRule: t.closeRule, guestAllowed: t.guestAllowed, guestInCapacity: t.guestInCapacity,
-            ...times,
-          },
-        })
-      }
+    if (!clubId) return
+    let alive = true
+    Promise.all([
+      supabase.from('meetings').select('*').eq('club_id', clubId),
+      isAdmin ? supabase.from('templates').select('*').eq('club_id', clubId) : Promise.resolve({ data: [] }),
+    ]).then(([m, t]) => {
+      if (!alive) return
+      setRows({ club: clubId, meetings: m.data ?? [], templates: t.data ?? [] })
+      setNow(Date.now())
+    })
+    return () => {
+      alive = false
     }
-    if (due.length === 0) return
-    update((prev) => [...prev, ...due.map((d) => d.meeting).filter((m) => !prev.some((x) => x.id === m.id))])
-    updateTemplates((prev) =>
-      prev.map((t) => {
-        const dates = due.filter((d) => d.tid === t.id).map((d) => d.meeting.occurrence as string)
-        return dates.length ? { ...t, made: [...t.made, ...dates] } : t
-      }),
-    )
-  }, [now, templates, update, updateTemplates])
-
-  const clubId = current?.id ?? null
-  const isAdmin = current?.role === 'admin'
+  }, [clubId, isAdmin, version])
 
   const value = useMemo<MeetingsValue>(() => {
-    const meetings = data.filter((m) => m.clubId === clubId).map((m) => ({ ...m, status: statusOf(m, now) }))
-    const mine = templates.filter((t) => t.clubId === clubId)
+    const fresh = rows.club === clubId
+    const meetings = fresh ? rows.meetings.map((r) => toMeeting(r, now)) : []
+    const templates = fresh ? rows.templates.map(toTemplate) : []
+    const club = clubId ?? ''
+    const ok = (p: Promise<unknown>) => p.then((r) => r !== null)
     return {
+      loading: !fresh,
       meetings,
       now,
       getMeeting: (id) => meetings.find((m) => m.id === id) ?? null,
-      // 모임을 만들고 고치는 것은 운영진만 한다
-      createMeeting: (input) => {
-        const id = `mt-${Date.now().toString(36)}`
-        if (isAdmin && clubId) update((prev) => [...prev, { ...input, id, clubId }])
-        return id
-      },
-      updateMeeting: (id, input) => {
-        if (!isAdmin) return
-        update((prev) => prev.map((m) => (m.id === id && m.clubId === clubId ? { ...m, ...input } : m)))
-      },
-      closeNow: (id) => {
-        const target = meetings.find((m) => m.id === id)
-        if (!isAdmin || target?.status !== 'open') return
-        const at = new Date().toISOString()
-        update((prev) => prev.map((m) => (m.id === id ? { ...m, closesAt: at, closeRule: 'custom' } : m)))
-      },
-      deleteMeeting: (id) => {
-        if (!isAdmin) return
-        update((prev) => prev.filter((m) => !(m.id === id && m.clubId === clubId)))
-      },
+      createMeeting: (input) => call<string>('save_meeting', { p_club: club, p_id: null, p: meetingPayload(input) }),
+      updateMeeting: (id, input) => ok(call('save_meeting', { p_club: club, p_id: id, p: meetingPayload(input) })),
+      closeNow: (id) => ok(call('close_now', { p_meeting: id })),
+      deleteMeeting: (id) => ok(call('delete_meeting', { p_meeting: id })),
 
-      templates: mine,
-      getTemplate: (id) => mine.find((t) => t.id === id) ?? null,
+      templates,
+      getTemplate: (id) => templates.find((t) => t.id === id) ?? null,
       upcomingOf: (t, count) => {
         // 오늘 모임이 이미 끝났으면 빼고 count개를 채우려고 하나 더 구한다
         const dates = upcomingDates(kstParts(t.firstAt).date, t.repeat, t.endDate, todayKst(now), count + 1)
@@ -270,30 +231,12 @@ export function MeetingsProvider({ children }: { children: ReactNode }) {
           .filter((o) => new Date(o.at).getTime() > now)
           .slice(0, count)
       },
-      createTemplate: (input) => {
-        const id = `rg-${Date.now().toString(36)}`
-        if (isAdmin && clubId) updateTemplates((prev) => [...prev, { ...input, id, clubId, skips: [], made: [] }])
-        return id
-      },
-      updateTemplate: (id, input) => {
-        if (!isAdmin) return
-        updateTemplates((prev) => prev.map((t) => (t.id === id && t.clubId === clubId ? { ...t, ...input } : t)))
-      },
-      setSkip: (id, date, skip) => {
-        const t = mine.find((x) => x.id === id)
-        if (!isAdmin || !t || t.made.includes(date)) return
-        const skips = skip ? [...new Set([...t.skips, date])] : t.skips.filter((d) => d !== date)
-        updateTemplates((prev) => prev.map((x) => (x.id === id ? { ...x, skips } : x)))
-      },
-      stopTemplate: (id) => {
-        if (!isAdmin || !mine.some((t) => t.id === id)) return
-        const at = Date.now()
-        // 모임 시각이 지난 모임과 참석 내역은 그대로 남는다
-        update((prev) => prev.filter((m) => !(m.templateId === id && new Date(m.at).getTime() > at)))
-        updateTemplates((prev) => prev.filter((t) => t.id !== id))
-      },
+      createTemplate: (input) => ok(call('save_template', { p_club: club, p_id: null, p: templatePayload(input) })),
+      updateTemplate: (id, input) => ok(call('save_template', { p_club: club, p_id: id, p: templatePayload(input) })),
+      setSkip: (id, date, skip) => ok(call('set_template_skip', { p_template: id, p_date: date, p_skip: skip })),
+      stopTemplate: (id) => ok(call('stop_template', { p_template: id })),
     }
-  }, [data, templates, now, clubId, isAdmin, update, updateTemplates])
+  }, [rows, clubId, now])
 
   return <MeetingsContext.Provider value={value}>{children}</MeetingsContext.Provider>
 }

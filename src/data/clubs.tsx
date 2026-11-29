@@ -1,15 +1,11 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { call, refresh, supabase, useVersion } from './supabase'
 
-/**
- * 클럽과 가입 정보. 지금은 이 브라우저에만 저장하는 가짜 데이터이고,
- * 나중에 같은 모양의 함수로 실제 데이터베이스에 연결한다.
- */
+/** 클럽과 가입 정보. 서버에서 읽고, 바꿀 때는 서버의 쓰기 함수를 부른다 */
 
 export const CLUB_NAME_MAX = 20
 export const NICK_MAX = 6
 export const CODE_LENGTH = 6
-/** 명단에서 나를 가리키는 id */
-export const ME = 'me'
 
 export type Role = 'admin' | 'member'
 export type MemberStatus = 'approved' | 'pending'
@@ -19,22 +15,6 @@ export interface Club {
   name: string
   /** 초대 코드. 영문 대문자와 숫자 여섯 자리 */
   code: string
-}
-
-interface Membership {
-  clubId: string
-  role: Role
-  status: MemberStatus
-  /** 이 클럽에서 쓰는 별명. 없으면 빈 문자열 */
-  nick: string
-  requestedAt: string
-}
-
-/** 나 말고 같은 클럽에 있는 사람 (가짜 데이터) */
-interface Person extends Membership {
-  id: string
-  name: string
-  rejoin?: boolean
 }
 
 /** 클럽 명단의 한 사람. 나도 포함된다 */
@@ -59,24 +39,29 @@ export interface MyClub extends Club {
   memberCount: number
 }
 
-interface Stored {
-  clubs: Club[]
-  memberships: Membership[]
-  people: Person[]
-  currentId: string | null
+/** 초대 코드로 찾은 클럽 */
+export interface FoundClub {
+  id: string
+  name: string
+  memberCount: number
 }
 
 interface ClubsValue {
+  /** 처음 불러오는 중인지 */
+  loading: boolean
+  /** 내 id */
+  myId: string
   /** 가입한 클럽과 승인 대기 중인 클럽. 가입한 클럽이 먼저 온다 */
   myClubs: MyClub[]
   /** 지금 보는 클럽. 승인된 클럽이 없으면 null */
   current: MyClub | null
-  findByCode: (code: string) => (Club & { memberCount: number }) | null
+  findByCode: (code: string) => Promise<FoundClub | null>
   getMyClub: (clubId: string) => MyClub | null
-  requestJoin: (clubId: string, nick: string) => void
+  /** 가입 신청. 신청한 클럽 id를 돌려준다 */
+  requestJoin: (code: string, nick: string) => Promise<string | null>
   /** 승인됐는지 다시 확인한다. 승인됐으면 true */
   checkApproval: (clubId: string) => Promise<boolean>
-  createClub: (name: string, nick: string) => string
+  createClub: (name: string, nick: string) => Promise<string | null>
   switchClub: (clubId: string) => void
 
   // 아래는 지금 보는 클럽의 운영진만 쓴다
@@ -84,84 +69,25 @@ interface ClubsValue {
   members: Member[]
   /** 지금 보는 클럽의 가입 신청. 먼저 신청한 순서 */
   applicants: Member[]
-  approve: (personId: string) => void
-  reject: (personId: string) => void
-  setRole: (personId: string, role: Role) => void
-  removeMember: (personId: string) => void
-  renameClub: (name: string) => void
+  approve: (personId: string) => Promise<boolean>
+  reject: (personId: string) => Promise<boolean>
+  setRole: (personId: string, role: Role) => Promise<boolean>
+  removeMember: (personId: string) => Promise<boolean>
+  renameClub: (name: string) => Promise<boolean>
   /** 초대 코드를 새로 만든다. 예전 코드와 링크는 못 쓰게 된다 */
-  regenerateCode: () => void
-  deleteClub: () => void
+  regenerateCode: () => Promise<boolean>
+  deleteClub: () => Promise<boolean>
 
   // 아래는 지금 보는 클럽에서 나에 대한 것
   /** 이 클럽에서 쓰는 별명을 바꾼다. 비우면 실명만 보인다 */
-  updateNick: (nick: string) => void
+  updateNick: (nick: string) => Promise<boolean>
   /** 운영진이 나 혼자라서 클럽을 나갈 수 없는지 */
   soleAdmin: boolean
   /** 지금 보는 클럽에서 나간다. 이미 한 투표와 게스트는 명단에 남는다 */
-  leaveClub: () => void
+  leaveClub: () => Promise<boolean>
 }
 
-const STORAGE_KEY = 'moyeo.clubs.v2'
-const SEED_CLUB = 'seed-hangang'
-
-const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
-
-function person(clubId: string, i: number, name: string, extra: Partial<Person> = {}): Person {
-  return { id: `${clubId}-p${i}`, clubId, name, nick: '', role: 'member', status: 'approved', requestedAt: hoursAgo(24 * 30), ...extra }
-}
-
-/** 새 클럽에 넣어 두는 예시 회원. 실제 데이터베이스를 연결하면 없앤다 */
-function samplePeople(clubId: string): Person[] {
-  return [
-    person(clubId, 1, '정하늘', { nick: '하늘' }),
-    person(clubId, 2, '강지호', { nick: '지호' }),
-    person(clubId, 3, '윤채원'),
-    person(clubId, 4, '한도현', { nick: '도현이' }),
-    person(clubId, 5, '박서연', { status: 'pending', requestedAt: hoursAgo(3) }),
-    person(clubId, 6, '최민재', { status: 'pending', nick: '민재', requestedAt: hoursAgo(30), rejoin: true }),
-    person(clubId, 7, '오세린', { status: 'pending', requestedAt: hoursAgo(24 * 6) }),
-  ]
-}
-
-// 눌러 볼 수 있도록 넣어 둔 예시 클럽
-function seed(): Stored {
-  const names = ['이수아', '정하늘', '강지호', '윤채원', '한도현', '오세린', '임준우', '송유나', '최지훈', '정하은', '강민재', '윤서진']
-  return {
-    clubs: [{ id: SEED_CLUB, name: '한강 테니스 클럽', code: 'TN4K7P' }],
-    memberships: [],
-    people: names.map((name, i) => person(SEED_CLUB, i, name, { role: i < 2 ? 'admin' : 'member' })),
-    currentId: null,
-  }
-}
-
-function load(): Stored {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return JSON.parse(raw) as Stored
-  } catch {
-    // 아래에서 예시 데이터로 시작한다
-  }
-  return seed()
-}
-
-function save(data: Stored) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
-  } catch {
-    // 저장소를 쓸 수 없으면 새로고침할 때 처음 상태로 돌아간다
-  }
-}
-
-/** 헷갈리는 글자(0, O, 1, I, L)를 뺀 초대 코드 */
-function newCode(taken: string[]): string {
-  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
-  for (;;) {
-    let code = ''
-    for (let i = 0; i < CODE_LENGTH; i++) code += chars[Math.floor(Math.random() * chars.length)]
-    if (!taken.includes(code)) return code
-  }
-}
+const CURRENT_KEY = 'moyeo.currentClub'
 
 /** 입력한 글자를 초대 코드 모양으로 다듬는다 */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -175,147 +101,186 @@ export function displayName(name: string, nick: string): string {
   return nick ? `${name}(${nick})` : name
 }
 
+interface MembershipRow {
+  club_id: string
+  user_id: string
+  role: Role
+  status: MemberStatus | 'removed'
+  nick: string
+  rejoin: boolean
+  requested_at: string
+}
+
 const ClubsContext = createContext<ClubsValue | null>(null)
 
-export function ClubsProvider({ myName, children }: { myName: string; children: ReactNode }) {
-  const [data, setData] = useState<Stored>(load)
+export function ClubsProvider({ myId, myName, children }: { myId: string; myName: string; children: ReactNode }) {
+  const version = useVersion()
+  const [loading, setLoading] = useState(true)
+  const [mine, setMine] = useState<(MembershipRow & { clubs: Club | null })[]>([])
+  const [counts, setCounts] = useState<Record<string, number>>({})
+  const [clubRows, setClubRows] = useState<MembershipRow[]>([])
+  const [names, setNames] = useState<Record<string, string>>({})
+  const [currentId, setCurrentId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(CURRENT_KEY)
+    } catch {
+      return null
+    }
+  })
 
-  // 가장 최근 데이터. 바꿀 때마다 한 번만 계산하고 한 번만 저장하려고 따로 들고 있는다
-  const latest = useRef(data)
+  // 내 가입 정보. 클럽을 만들거나 가입 신청한 직후에는 다음 화면이 바로 보도록 기다려서 불러온다
+  const loadMine = useCallback(async () => {
+    const { data } = await supabase
+      .from('memberships')
+      .select('club_id, user_id, role, status, nick, rejoin, requested_at, clubs(id, name, code)')
+      .eq('user_id', myId)
+    setMine((data as unknown as (MembershipRow & { clubs: Club | null })[]) ?? [])
+    setLoading(false)
+  }, [myId])
 
-  const update = useCallback((change: (prev: Stored) => Stored) => {
-    const next = change(latest.current)
-    if (next === latest.current) return
-    latest.current = next
-    save(next)
-    setData(next)
+  useEffect(() => {
+    void loadMine()
+  }, [loadMine, version])
+
+  const approvedIds = mine.filter((m) => m.status === 'approved' && m.clubs).map((m) => m.club_id)
+  const curId = approvedIds.includes(currentId ?? '') ? currentId : (approvedIds[0] ?? null)
+  const approvedKey = approvedIds.join(',')
+
+  // 가입한 클럽들의 회원 수
+  useEffect(() => {
+    if (!approvedKey) return
+    let alive = true
+    supabase
+      .from('memberships')
+      .select('club_id')
+      .in('club_id', approvedKey.split(','))
+      .eq('status', 'approved')
+      .then(({ data }) => {
+        if (!alive) return
+        const next: Record<string, number> = {}
+        for (const r of data ?? []) next[r.club_id] = (next[r.club_id] ?? 0) + 1
+        setCounts(next)
+      })
+    return () => {
+      alive = false
+    }
+  }, [approvedKey, version])
+
+  // 지금 보는 클럽의 명단과 이름
+  useEffect(() => {
+    if (!curId) return
+    let alive = true
+    supabase
+      .from('memberships')
+      .select('club_id, user_id, role, status, nick, rejoin, requested_at')
+      .eq('club_id', curId)
+      .then(async ({ data }) => {
+        const rows = (data as MembershipRow[]) ?? []
+        const ids = rows.map((r) => r.user_id)
+        const { data: people } = ids.length ? await supabase.from('profiles').select('id, name').in('id', ids) : { data: [] }
+        if (!alive) return
+        setClubRows(rows)
+        setNames(Object.fromEntries((people ?? []).map((p) => [p.id, p.name ?? ''])))
+      })
+    return () => {
+      alive = false
+    }
+  }, [curId, version])
+
+  const switchClub = useCallback((clubId: string) => {
+    setCurrentId(clubId)
+    try {
+      localStorage.setItem(CURRENT_KEY, clubId)
+    } catch {
+      // 기억하지 못하면 다음에 첫 번째 클럽으로 열린다
+    }
   }, [])
 
   const value = useMemo<ClubsValue>(() => {
-    const countOf = (clubId: string) =>
-      data.people.filter((p) => p.clubId === clubId && p.status === 'approved').length +
-      (data.memberships.some((m) => m.clubId === clubId && m.status === 'approved') ? 1 : 0)
-
-    const toMyClub = (m: Membership): MyClub | null => {
-      const club = data.clubs.find((c) => c.id === m.clubId)
-      return club ? { ...club, ...m, memberCount: countOf(club.id) } : null
-    }
-    const all = data.memberships.map(toMyClub).filter((c): c is MyClub => c !== null)
-    const myClubs = [...all.filter((c) => c.status === 'approved'), ...all.filter((c) => c.status === 'pending')]
-    const approved = myClubs.filter((c) => c.status === 'approved')
-    const current = approved.find((c) => c.id === data.currentId) ?? approved[0] ?? null
-    const curId = current?.id ?? null
-    const iAmAdmin = current?.role === 'admin'
-
-    const here = data.people.filter((p) => p.clubId === curId)
-    const toMember = (p: Person): Member => ({
-      id: p.id, name: p.name, nick: p.nick, role: p.role, status: p.status,
-      requestedAt: p.requestedAt, isMe: false, rejoin: !!p.rejoin,
+    const myClubsAll: MyClub[] = mine
+      .filter((m) => m.clubs && (m.status === 'approved' || m.status === 'pending'))
+      .map((m) => ({
+        ...(m.clubs as Club), role: m.role, status: m.status as MemberStatus, nick: m.nick,
+        requestedAt: m.requested_at, memberCount: counts[m.club_id] ?? 0,
+      }))
+    const myClubs = [...myClubsAll.filter((c) => c.status === 'approved'), ...myClubsAll.filter((c) => c.status === 'pending')]
+    const current = myClubs.find((c) => c.id === curId) ?? null
+    const rows = current ? clubRows.filter((r) => r.club_id === current.id) : []
+    const toMember = (r: MembershipRow): Member => ({
+      id: r.user_id, name: r.user_id === myId ? myName : (names[r.user_id] ?? ''), nick: r.nick, role: r.role,
+      status: r.status as MemberStatus, requestedAt: r.requested_at, isMe: r.user_id === myId, rejoin: r.rejoin,
     })
-    const me: Member[] = current
-      ? [{ id: ME, name: myName, nick: current.nick, role: current.role, status: 'approved', requestedAt: current.requestedAt, isMe: true, rejoin: false }]
-      : []
-    const others = here.filter((p) => p.status === 'approved').map(toMember)
-    const members = [...me, ...others.filter((m) => m.role === 'admin'), ...others.filter((m) => m.role === 'member')]
-    const applicants = here
-      .filter((p) => p.status === 'pending')
+    const approved = rows.filter((r) => r.status === 'approved').map(toMember)
+    const members = [
+      ...approved.filter((m) => m.isMe),
+      ...approved.filter((m) => !m.isMe && m.role === 'admin'),
+      ...approved.filter((m) => !m.isMe && m.role === 'member'),
+    ]
+    const applicants = rows
+      .filter((r) => r.status === 'pending')
       .map(toMember)
       .sort((a, b) => a.requestedAt.localeCompare(b.requestedAt))
-
-    /** 지금 보는 클럽의 운영진일 때만 사람 목록을 바꾼다 */
-    const changePeople = (change: (people: Person[]) => Person[]) => {
-      if (!iAmAdmin) return
-      update((prev) => ({ ...prev, people: change(prev.people) }))
-    }
-    const inClub = (p: Person, id: string) => p.id === id && p.clubId === curId
+    const club = current?.id ?? ''
+    const ok = (p: Promise<unknown>) => p.then((r) => r !== null)
 
     return {
+      loading,
+      myId,
       myClubs,
       current,
-      findByCode: (code) => {
-        const club = data.clubs.find((c) => c.code === cleanCode(code))
-        return club ? { ...club, memberCount: countOf(club.id) } : null
+      findByCode: async (code) => {
+        const { data } = await supabase.rpc('find_club', { p_code: cleanCode(code) })
+        const row = (data as { id: string; name: string; member_count: number }[] | null)?.[0]
+        return row ? { id: row.id, name: row.name, memberCount: row.member_count } : null
       },
       getMyClub: (clubId) => myClubs.find((c) => c.id === clubId) ?? null,
-      requestJoin: (clubId, nick) =>
-        update((prev) => {
-          if (prev.memberships.some((m) => m.clubId === clubId)) return prev
-          const membership: Membership = {
-            clubId, role: 'member', status: 'pending',
-            nick: nick.trim().slice(0, NICK_MAX), requestedAt: new Date().toISOString(),
-          }
-          return { ...prev, memberships: [...prev.memberships, membership] }
-        }),
-      checkApproval: (clubId) =>
-        new Promise((resolve) => {
-          // 가짜 데이터 단계에는 예시 클럽에 승인해 줄 운영진이 없어서, 확인하면 바로 승인된 것으로 한다
-          setTimeout(() => {
-            update((prev) => ({
-              ...prev,
-              memberships: prev.memberships.map((m) => (m.clubId === clubId ? { ...m, status: 'approved' } : m)),
-              currentId: clubId,
-            }))
-            resolve(true)
-          }, 900)
-        }),
-      createClub: (name, nick) => {
-        const id = `club-${Date.now().toString(36)}`
-        update((prev) => ({
-          clubs: [...prev.clubs, { id, name: name.trim().slice(0, CLUB_NAME_MAX), code: newCode(prev.clubs.map((c) => c.code)) }],
-          memberships: [
-            ...prev.memberships,
-            { clubId: id, role: 'admin', status: 'approved', nick: nick.trim().slice(0, NICK_MAX), requestedAt: new Date().toISOString() },
-          ],
-          people: [...prev.people, ...samplePeople(id)],
-          currentId: id,
-        }))
+      requestJoin: async (code, nick) => {
+        const id = await call<string>('join_club', { p_code: cleanCode(code), p_nick: nick.trim().slice(0, NICK_MAX) })
+        if (id) await loadMine()
         return id
       },
-      switchClub: (clubId) => update((prev) => ({ ...prev, currentId: clubId })),
+      checkApproval: async (clubId) => {
+        const { data } = await supabase.from('memberships').select('status').eq('club_id', clubId).eq('user_id', myId).maybeSingle()
+        if (data?.status !== 'approved') return false
+        // 홈으로 가기 전에 가입 정보를 새로 불러 둔다. 그래야 승인된 클럽이 바로 열린다
+        await loadMine()
+        switchClub(clubId)
+        refresh()
+        return true
+      },
+      createClub: async (name, nick) => {
+        const id = await call<string>('create_club', { p_name: name.trim().slice(0, CLUB_NAME_MAX), p_nick: nick.trim().slice(0, NICK_MAX) })
+        if (id) {
+          await loadMine()
+          switchClub(id)
+        }
+        return id
+      },
+      switchClub,
 
       members,
       applicants,
-      approve: (id) => changePeople((people) => people.map((p) => (inClub(p, id) ? { ...p, status: 'approved' } : p))),
-      reject: (id) => changePeople((people) => people.filter((p) => !(inClub(p, id) && p.status === 'pending'))),
-      // 운영진으로 지정할 수 있는 사람은 승인된 회원뿐이다. 나 자신의 역할은 여기서 바꿀 수 없다
-      setRole: (id, role) =>
-        changePeople((people) => people.map((p) => (inClub(p, id) && p.status === 'approved' ? { ...p, role } : p))),
-      // 운영진은 바로 탈퇴 처리할 수 없다. 먼저 운영진에서 해제해야 한다
-      removeMember: (id) =>
-        changePeople((people) => people.filter((p) => !(inClub(p, id) && p.status === 'approved' && p.role === 'member'))),
-      renameClub: (name) => {
-        const trimmed = name.trim().slice(0, CLUB_NAME_MAX)
-        if (!iAmAdmin || !trimmed) return
-        update((prev) => ({ ...prev, clubs: prev.clubs.map((c) => (c.id === curId ? { ...c, name: trimmed } : c)) }))
+      approve: (id) => ok(call('approve_member', { p_club: club, p_user: id })),
+      reject: (id) => ok(call('reject_member', { p_club: club, p_user: id })),
+      setRole: (id, role) => ok(call('set_member_role', { p_club: club, p_user: id, p_role: role })),
+      removeMember: (id) => ok(call('remove_member', { p_club: club, p_user: id })),
+      renameClub: (name) => ok(call('rename_club', { p_club: club, p_name: name.trim().slice(0, CLUB_NAME_MAX) })),
+      regenerateCode: () => ok(call('regenerate_code', { p_club: club })),
+      deleteClub: async () => {
+        const done = await ok(call('delete_club', { p_club: club }))
+        if (done) await loadMine()
+        return done
       },
-      regenerateCode: () => {
-        if (!iAmAdmin) return
-        update((prev) => ({
-          ...prev,
-          clubs: prev.clubs.map((c) => (c.id === curId ? { ...c, code: newCode(prev.clubs.map((x) => x.code)) } : c)),
-        }))
-      },
-      updateNick: (nick) => {
-        if (!curId) return
-        const trimmed = nick.trim().slice(0, NICK_MAX)
-        update((prev) => ({ ...prev, memberships: prev.memberships.map((m) => (m.clubId === curId ? { ...m, nick: trimmed } : m)) }))
-      },
-      soleAdmin: iAmAdmin && !here.some((p) => p.status === 'approved' && p.role === 'admin'),
-      leaveClub: () => {
-        if (!curId || (iAmAdmin && !here.some((p) => p.status === 'approved' && p.role === 'admin'))) return
-        update((prev) => ({ ...prev, memberships: prev.memberships.filter((m) => m.clubId !== curId), currentId: null }))
-      },
-      deleteClub: () => {
-        if (!iAmAdmin) return
-        update((prev) => ({
-          clubs: prev.clubs.filter((c) => c.id !== curId),
-          memberships: prev.memberships.filter((m) => m.clubId !== curId),
-          people: prev.people.filter((p) => p.clubId !== curId),
-          currentId: null,
-        }))
+
+      updateNick: (nick) => ok(call('set_my_nick', { p_club: club, p_nick: nick.trim().slice(0, NICK_MAX) })),
+      soleAdmin: current?.role === 'admin' && !members.some((m) => !m.isMe && m.role === 'admin'),
+      leaveClub: async () => {
+        const done = await ok(call('leave_club', { p_club: club }))
+        if (done) await loadMine()
+        return done
       },
     }
-  }, [data, update, myName])
+  }, [mine, counts, clubRows, names, curId, loading, myId, myName, switchClub, loadMine])
 
   return <ClubsContext.Provider value={value}>{children}</ClubsContext.Provider>
 }

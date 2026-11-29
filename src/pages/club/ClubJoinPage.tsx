@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { EntryLayout } from '../../components/EntryLayout'
 import { useAuth } from '../../data/auth'
-import { NICK_MAX, useClubs } from '../../data/clubs'
+import { NICK_MAX, useClubs, type FoundClub } from '../../data/clubs'
+import { Splash } from '../../components/Splash'
 
 /** 초대 링크나 코드로 찾은 클럽에 가입 신청하는 화면 */
 export function ClubJoinPage() {
@@ -11,7 +12,19 @@ export function ClubJoinPage() {
   const { findByCode, getMyClub, requestJoin, switchClub } = useClubs()
   const navigate = useNavigate()
   const [nick, setNick] = useState('')
-  const club = findByCode(code)
+  const [busy, setBusy] = useState(false)
+  // undefined: 찾는 중, null: 없음
+  const [club, setClub] = useState<FoundClub | null | undefined>(undefined)
+
+  useEffect(() => {
+    let alive = true
+    findByCode(code).then((found) => alive && setClub(found))
+    return () => {
+      alive = false
+    }
+  }, [code, findByCode])
+
+  if (club === undefined) return <Splash />
 
   if (!club) {
     return (
@@ -52,10 +65,13 @@ export function ClubJoinPage() {
     <EntryLayout kicker="초대받은 클럽" title={'이 클럽에\n가입할까요'}>
       <form
         className="entry-form entry-form--fill"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
-          requestJoin(club.id, nick)
-          navigate(`/clubs/${club.id}/pending`, { replace: true })
+          if (busy) return
+          setBusy(true)
+          const id = await requestJoin(code, nick)
+          setBusy(false)
+          if (id) navigate(`/clubs/${id}/pending`, { replace: true })
         }}
       >
         <div className="club-card">
@@ -84,8 +100,8 @@ export function ClubJoinPage() {
           명단에는 "김도윤(도윤)"처럼 실명과 별명이 함께 보여요. 같은 클럽 회원은 서로 실명을 볼 수 있어요.
         </span>
         <span className="grow" />
-        <button type="submit" className="btn btn--primary">
-          가입 신청
+        <button type="submit" className="btn btn--primary" disabled={busy}>
+          {busy ? '신청하는 중…' : '가입 신청'}
         </button>
         <button type="button" className="btn btn--ghost" onClick={() => navigate('/clubs/enter', { replace: true })}>
           다른 코드 입력

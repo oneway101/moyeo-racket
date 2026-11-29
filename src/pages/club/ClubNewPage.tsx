@@ -10,16 +10,19 @@ export function ClubNewPage() {
   const [name, setName] = useState('')
   const [nick, setNick] = useState('')
   const nameOk = name.trim().length > 0
+  const [busy, setBusy] = useState(false)
 
   return (
     <EntryLayout kicker="새 클럽" title={'클럽을\n만들어요'} onBack={() => navigate(-1)}>
       <form
         className="entry-form entry-form--fill"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
-          if (!nameOk) return
-          const id = createClub(name, nick)
-          navigate(`/clubs/${id}/invite`, { replace: true })
+          if (!nameOk || busy) return
+          setBusy(true)
+          const id = await createClub(name, nick)
+          setBusy(false)
+          if (id) navigate(`/clubs/${id}/invite`, { replace: true })
         }}
       >
         <label className="field">
@@ -47,8 +50,8 @@ export function ClubNewPage() {
           클럽을 만든 사람이 첫 운영진이 돼요. 만든 뒤에 초대 링크를 카톡방에 올려 회원을 모을 수 있어요.
         </div>
         <span className="grow" />
-        <button type="submit" className="btn btn--primary" disabled={!nameOk}>
-          클럽 만들기
+        <button type="submit" className="btn btn--primary" disabled={!nameOk || busy}>
+          {busy ? '만드는 중…' : '클럽 만들기'}
         </button>
       </form>
     </EntryLayout>

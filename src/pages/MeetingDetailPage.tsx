@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { MemberName } from '../components/MemberName'
+import { Splash } from '../components/Splash'
 import { useClubs, displayName } from '../data/clubs'
 import { useMeetings } from '../data/meetings'
 import { GUEST_NAME_MAX } from '../data/roster'
@@ -35,7 +36,7 @@ function Chips({ rows, numbered }: { rows: Row[]; numbered?: boolean }) {
 export function MeetingDetailPage() {
   const { id } = useParams()
   const { current } = useClubs()
-  const { getMeeting, now } = useMeetings()
+  const { getMeeting, now, loading } = useMeetings()
   const { rosterOf, attend, decline, setLateTime, cancelLateTime, registerGuest, cancelGuest } = useVotes()
   const navigate = useNavigate()
   const [lateOpen, setLateOpen] = useState(false)
@@ -44,6 +45,7 @@ export function MeetingDetailPage() {
   const [guestDraft, setGuestDraft] = useState('')
   const meeting = id ? getMeeting(id) : null
 
+  if (loading) return <Splash />
   // 시작 전 모임은 회원에게 보이지 않는다. 운영진은 관리 화면의 "회원 화면으로 보기"로 미리 볼 수 있다
   if (!meeting || (meeting.status === 'ready' && current?.role !== 'admin')) return <Navigate to="/" replace />
 

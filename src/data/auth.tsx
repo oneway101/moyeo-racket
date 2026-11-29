@@ -1,4 +1,6 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { call, supabase, useVersion } from './supabase'
 
 /** 로그인한 사람. 실명은 첫 로그인 때 한 번 정하고 모든 클럽에서 같이 쓴다 */
 export interface Account {
@@ -11,83 +13,68 @@ export const NAME_MAX = 10
 
 interface AuthValue {
   account: Account | null
-  /** 카카오 로그인. 지금은 가짜 로그인이고, 나중에 실제 카카오 로그인으로 바꾼다 */
+  /** 로그인 상태를 확인하는 중인지 */
+  loading: boolean
+  /** 카카오 로그인. 카카오 화면으로 갔다가 지금 주소로 돌아온다 */
   loginWithKakao: () => Promise<void>
   /** 실명 저장. 한 번 정하면 본인이 바꿀 수 없다 */
-  saveName: (name: string) => void
-  logout: () => void
+  saveName: (name: string) => Promise<boolean>
+  logout: () => Promise<void>
 }
 
-const STORAGE_KEY = 'moyeo.account'
 const AuthContext = createContext<AuthValue | null>(null)
 
-const SESSION_KEY = 'moyeo.loggedIn'
-
-function read(key: string): string | null {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-function write(key: string, value: string | null) {
-  try {
-    if (value === null) localStorage.removeItem(key)
-    else localStorage.setItem(key, value)
-  } catch {
-    // 저장소를 쓸 수 없는 브라우저에서는 새로고침하면 로그인이 풀린다
-  }
-}
-
-/** 가짜 로그인에서는 계정 정보를 이 브라우저에 남겨 두고, 로그인 여부만 따로 기억한다 */
-function savedAccount(): Account | null {
-  try {
-    const raw = read(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as Account) : null
-  } catch {
-    return null
-  }
-}
-
-function load(): Account | null {
-  return read(SESSION_KEY) ? savedAccount() : null
-}
-
-function store(account: Account) {
-  write(STORAGE_KEY, JSON.stringify(account))
-  write(SESSION_KEY, '1')
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [account, setAccount] = useState<Account | null>(load)
+  const [session, setSession] = useState<Session | null>(null)
+  const [checked, setChecked] = useState(false)
+  const [name, setName] = useState<string | null | undefined>(undefined)
+  const version = useVersion()
 
-  const update = useCallback((next: Account) => {
-    store(next)
-    setAccount(next)
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session)
+      setChecked(true)
+    })
+    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  const userId = session?.user.id ?? null
+
+  useEffect(() => {
+    if (!userId) return
+    let alive = true
+    supabase
+      .from('profiles')
+      .select('name')
+      .eq('id', userId)
+      .maybeSingle()
+      .then(({ data }) => alive && setName(data?.name ?? null))
+    return () => {
+      alive = false
+    }
+  }, [userId, version])
+
+  const logout = useCallback(async () => {
+    await supabase.auth.signOut()
+    setName(undefined)
   }, [])
 
   const value = useMemo<AuthValue>(
     () => ({
-      account,
-      loginWithKakao: () =>
-        new Promise((resolve) => {
-          setTimeout(() => {
-            update(savedAccount() ?? { id: 'me', name: null })
-            resolve()
-          }, 1200)
-        }),
-      saveName: (name) => {
-        const trimmed = name.trim().slice(0, NAME_MAX)
-        if (!account || account.name || !trimmed) return
-        update({ ...account, name: trimmed })
+      account: userId && name !== undefined ? { id: userId, name } : null,
+      loading: !checked || (!!userId && name === undefined),
+      loginWithKakao: async () => {
+        await supabase.auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo: window.location.href } })
       },
-      logout: () => {
-        write(SESSION_KEY, null)
-        setAccount(null)
+      saveName: async (next) => {
+        const ok = await call('set_my_name', { p_name: next.trim().slice(0, NAME_MAX) })
+        if (ok) setName(next.trim().slice(0, NAME_MAX))
+        return !!ok
       },
+      logout,
     }),
-    [account, update],
+    [userId, name, checked, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

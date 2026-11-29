@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { call, supabase, useVersion } from './supabase'
 
 /**
  * 알림 설정.
@@ -20,7 +21,6 @@ export const NOTIFY_TYPES: { type: NotifyType; label: string; desc: string }[] =
 ]
 
 const DEVICE_KEY = 'moyeo.notify.device'
-const TYPES_KEY = 'moyeo.notify.types'
 const ALL_ON: Record<NotifyType, boolean> = { start: true, soon: true, promote: true, eve: true, cancel: true }
 
 function read(key: string): string | null {
@@ -80,16 +80,25 @@ interface NotifyValue {
 
 const NotifyContext = createContext<NotifyValue | null>(null)
 
-export function NotifyProvider({ children }: { children: ReactNode }) {
+export function NotifyProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [wantOn, setWantOn] = useState(() => read(DEVICE_KEY) === 'on')
   const [tick, setTick] = useState(0)
-  const [types, setTypes] = useState<Record<NotifyType, boolean>>(() => {
-    try {
-      return { ...ALL_ON, ...JSON.parse(read(TYPES_KEY) ?? '{}') }
-    } catch {
-      return ALL_ON
+  const [types, setTypes] = useState<Record<NotifyType, boolean>>(ALL_ON)
+  const version = useVersion()
+
+  // 받을 알림 종류는 서버에 회원 단위로 저장한다. 저장한 적이 없으면 모두 켜져 있다
+  useEffect(() => {
+    let alive = true
+    supabase
+      .from('notify_settings')
+      .select('start, soon, promote, eve, cancel')
+      .eq('user_id', userId)
+      .maybeSingle()
+      .then(({ data }) => alive && setTypes(data ? { ...ALL_ON, ...data } : ALL_ON))
+    return () => {
+      alive = false
     }
-  })
+  }, [userId, version])
 
   const setDevice = useCallback((on: boolean) => {
     write(DEVICE_KEY, on ? 'on' : 'off')
@@ -110,9 +119,8 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
       recheck: () => setTick((t) => t + 1),
       types,
       setType: (type, on) => {
-        const next = { ...types, [type]: on }
-        write(TYPES_KEY, JSON.stringify(next))
-        setTypes(next)
+        setTypes({ ...types, [type]: on })
+        void call('set_notify', { p_type: type, p_on: on })
       },
     }
   }, [wantOn, tick, types, setDevice])

@@ -127,8 +127,8 @@ export function RegularPage() {
           action="모임 중단"
           cancelLabel="돌아가기"
           onCancel={() => setStopping(null)}
-          onConfirm={() => {
-            stopTemplate(stopping.id)
+          onConfirm={async () => {
+            if (!(await stopTemplate(stopping.id))) return
             setStopping(null)
             say('정기 모임을 중단했어요')
           }}

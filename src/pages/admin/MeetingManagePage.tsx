@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Confirm } from '../../components/Confirm'
 import { MemberName } from '../../components/MemberName'
 import { Sheet } from '../../components/Sheet'
+import { Splash } from '../../components/Splash'
 import { useToast } from '../../components/useToast'
 import { displayName } from '../../data/clubs'
 import { useMeetings } from '../../data/meetings'
@@ -32,7 +33,7 @@ function formatStamp(iso: string): string {
 /** 모임 관리. 명단과 지금 할 수 있는 조치가 먼저 보인다 */
 export function MeetingManagePage() {
   const { id } = useParams()
-  const { getMeeting, getTemplate, now, closeNow, deleteMeeting, stopTemplate } = useMeetings()
+  const { getMeeting, getTemplate, now, closeNow, deleteMeeting, stopTemplate, loading } = useMeetings()
   const { rosterOf, adminCancel, processClose } = useVotes()
   const navigate = useNavigate()
   const [toast, say] = useToast()
@@ -41,6 +42,7 @@ export function MeetingManagePage() {
   const [dialog, setDialog] = useState<'cancel' | 'closeNow' | 'delete' | null>(null)
   const meeting = id ? getMeeting(id) : null
 
+  if (loading) return <Splash />
   if (!meeting) return <Navigate to="/admin/meetings" replace />
 
   const roster = rosterOf(meeting)
@@ -244,8 +246,8 @@ export function MeetingManagePage() {
           action="취소 처리"
           cancelLabel="돌아가기"
           onCancel={() => setDialog(null)}
-          onConfirm={() => {
-            adminCancel(meeting.id, picked.row.id)
+          onConfirm={async () => {
+            if (!(await adminCancel(meeting.id, picked.row.id))) return
             setDialog(null)
             setPicked(null)
             say(`${picked.row.name} 님을 취소 처리했어요`)
@@ -259,8 +261,9 @@ export function MeetingManagePage() {
           action="지금 마감"
           cancelLabel="돌아가기"
           onCancel={() => setDialog(null)}
-          onConfirm={() => {
-            closeNow(meeting.id)
+          onConfirm={async () => {
+            setDialog(null)
+            if (!(await closeNow(meeting.id))) return
             setDialog(null)
             say('모임을 마감했어요')
           }}
@@ -277,9 +280,9 @@ export function MeetingManagePage() {
           action="모임 중단"
           cancelLabel="돌아가기"
           onCancel={() => setDialog(null)}
-          onConfirm={() => {
+          onConfirm={async () => {
             const gone = new Date(meeting.at).getTime() > Date.now()
-            stopTemplate(template.id)
+            if (!(await stopTemplate(template.id))) return
             if (gone) navigate('/admin/meetings', { replace: true, state: { toast: '정기 모임을 중단했어요' } })
             else {
               setDialog(null)
@@ -295,8 +298,8 @@ export function MeetingManagePage() {
           action="삭제"
           cancelLabel="돌아가기"
           onCancel={() => setDialog(null)}
-          onConfirm={() => {
-            deleteMeeting(meeting.id)
+          onConfirm={async () => {
+            if (!(await deleteMeeting(meeting.id))) return
             navigate('/admin/meetings', { replace: true, state: { toast: '모임을 삭제했어요' } })
           }}
         />

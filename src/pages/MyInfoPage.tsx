@@ -152,9 +152,9 @@ export function MyInfoPage() {
 
         <button
           className="btn btn--ghost"
-          onClick={() => {
+          onClick={async () => {
             clearDeviceNotify()
-            logout()
+            await logout()
             navigate('/', { replace: true })
           }}
         >
@@ -195,10 +195,9 @@ export function MyInfoPage() {
           ]}
           action="나가기"
           onCancel={() => setLeaving(false)}
-          onConfirm={() => {
-            leaveClub()
+          onConfirm={async () => {
             setLeaving(false)
-            navigate('/', { replace: true })
+            if (await leaveClub()) navigate('/', { replace: true })
           }}
         />
       )}

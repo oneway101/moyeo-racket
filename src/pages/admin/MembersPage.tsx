@@ -26,7 +26,9 @@ function formatWhen(iso: string): string {
 export function MembersPage() {
   const { members, applicants, approve, reject, setRole, removeMember } = useClubs()
   const navigate = useNavigate()
-  const [tab, setTab] = useState<Tab>(applicants.length > 0 ? 'pending' : 'members')
+  // 고르기 전에는 승인 대기가 있으면 그 탭을 먼저 보여준다. 명단은 서버에서 늦게 올 수 있다
+  const [picked, setTab] = useState<Tab | null>(null)
+  const tab: Tab = picked ?? (applicants.length > 0 ? 'pending' : 'members')
   const [toast, say] = useToast()
   const [openId, setOpenId] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<{ kind: 'reject' | 'remove'; who: Member } | null>(null)
@@ -76,9 +78,10 @@ export function MembersPage() {
                 </button>
                 <button
                   className="btn btn--primary"
-                  onClick={() => {
-                    approve(p.id)
-                    say(`${p.name} 님을 승인했어요`)
+                  onClick={async () => {
+                    // 마지막 신청을 승인해도 이 탭에 머물러 "기다리는 사람이 없어요"를 보여준다
+                    setTab('pending')
+                    if (await approve(p.id)) say(`${p.name} 님을 승인했어요`)
                   }}
                 >
                   승인

@@ -111,9 +111,8 @@ export function ClubSettingsPage() {
           action="클럽 삭제"
           actionDisabled={typed.trim() !== current.name}
           onCancel={close}
-          onConfirm={() => {
-            deleteClub()
-            navigate('/', { replace: true })
+          onConfirm={async () => {
+            if (await deleteClub()) navigate('/', { replace: true })
           }}
         >
           <label className="field">

@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { BottomNav } from './components/BottomNav'
 import { AuthProvider, useAuth } from './data/auth'
@@ -7,6 +6,8 @@ import { MeetingsProvider } from './data/meetings'
 import { VotesProvider } from './data/votes'
 import { NotifyProvider } from './data/notify'
 import { FirstVisitGuide } from './components/FirstVisitGuide'
+import { ErrorToast } from './components/ErrorToast'
+import { Splash } from './components/Splash'
 import { AdminPage } from './pages/AdminPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
@@ -31,13 +32,10 @@ function isClubEntryPath(path: string): boolean {
 }
 
 function Screens() {
-  const { account } = useAuth()
-  const { current, myClubs } = useClubs()
+  const { current, myClubs, loading } = useClubs()
   const { pathname } = useLocation()
 
-  // 로그인 전이거나 아직 실명을 적지 않았으면 로그인 화면만 보인다.
-  // 초대 링크(/join/코드)로 들어온 경우 주소는 그대로라서 로그인 뒤 가입 화면으로 이어진다
-  if (!account?.name) return <LoginPage />
+  if (loading) return <Splash />
 
   const entry = isClubEntryPath(pathname)
   // 가입이 승인된 클럽이 없으면 클럽 화면으로 보낸다
@@ -77,12 +75,21 @@ function Screens() {
   )
 }
 
-function WithClubs({ children }: { children: ReactNode }) {
-  const { account } = useAuth()
+/** 로그인 상태에 따라 로그인 화면이나 앱을 보여준다 */
+function Gate() {
+  const { account, loading } = useAuth()
+  if (loading) return <Splash />
+  // 로그인 전이거나 아직 실명을 적지 않았으면 로그인 화면만 보인다.
+  // 초대 링크(/join/코드)로 들어온 경우 주소는 그대로라서 로그인 뒤 가입 화면으로 이어진다
+  if (!account?.name) return <LoginPage />
   return (
-    <ClubsProvider myName={account?.name ?? ''}>
+    <ClubsProvider key={account.id} myId={account.id} myName={account.name}>
       <MeetingsProvider>
-        <VotesProvider>{children}</VotesProvider>
+        <VotesProvider>
+          <NotifyProvider userId={account.id}>
+            <Screens />
+          </NotifyProvider>
+        </VotesProvider>
       </MeetingsProvider>
     </ClubsProvider>
   )
@@ -92,13 +99,10 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <WithClubs>
-          <NotifyProvider>
-            <div className="app">
-              <Screens />
-            </div>
-          </NotifyProvider>
-        </WithClubs>
+        <div className="app">
+          <Gate />
+          <ErrorToast />
+        </div>
       </AuthProvider>
     </BrowserRouter>
   )
