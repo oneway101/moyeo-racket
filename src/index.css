@@ -193,7 +193,8 @@ button { -webkit-tap-highlight-color: transparent; }
   display: flex; flex-direction: column; justify-content: flex-end; gap: 8px;
   transition: height 0.3s;
 }
-.entry-hero--tall { height: 420px; }
+/* 작은 휴대폰에서는 머리띠를 줄여 아래 버튼들이 한 화면에 보이게 한다 */
+.entry-hero--tall { height: min(420px, 48dvh); min-height: 300px; }
 .entry-hero--short { height: 200px; }
 .entry-hero--short .tennis-ball { top: 40px; width: 84px; height: 84px; }
 .entry-hero h1 { position: relative; font-size: 32px; line-height: 1.25; white-space: pre-line; }
@@ -843,19 +844,18 @@ a.btn { text-decoration: none; }
   font-size: 16px; font-weight: 700; box-shadow: var(--shadow-lg); text-wrap: pretty;
 }
 
-/* 앱 설치 */
-.install-card { flex-direction: row; align-items: center; gap: 12px; padding: 16px 18px; border: 2px solid var(--color-accent-300); background: var(--color-accent-100); }
-.install-card > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.install-card strong { font-size: 18px !important; }
-.install-card span { font-size: 14px; color: var(--color-neutral-800); text-wrap: pretty; }
-.install-card .btn { flex: none; padding: 0 18px; }
-.install-link {
-  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px;
-  border: none; border-radius: 14px; background: transparent; color: var(--color-accent-800);
-  text-align: left; cursor: pointer;
+/* 앱 설치 카드: 앱의 다른 메뉴 카드와 같은 모양 */
+.install-card {
+  width: 100%; display: flex; align-items: center; gap: 14px; padding: 16px 16px 16px 18px;
+  border: none; border-radius: var(--radius-lg); background: var(--color-neutral-100); box-shadow: var(--shadow-md);
+  color: var(--color-text); text-align: left; cursor: pointer;
 }
-.install-link:hover { background: var(--color-accent-100); }
-.install-link svg { flex: none; }
-.install-link > span { display: flex; flex-direction: column; gap: 1px; }
-.install-link strong { font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
-.install-link > span > span { font-size: 14px; color: var(--color-neutral-700); }
+.install-card:hover { background: #fff; }
+.install-icon {
+  flex: none; width: 52px; height: 52px; border-radius: 999px; background: var(--color-accent-2-400); color: var(--color-accent-2-900);
+  display: flex; align-items: center; justify-content: center;
+}
+.install-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.install-text strong { font-size: 18px; }
+.install-text span { font-size: 14px; line-height: 1.45; color: var(--color-neutral-700); text-wrap: pretty; }
+.install-chevron { flex: none; display: flex; color: var(--color-neutral-500); }
