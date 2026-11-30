@@ -75,7 +75,7 @@ export function MyInfoPage() {
               disabled={locked}
               onClick={async () => {
                 if (device === 'on') {
-                  turnOff()
+                  await turnOff()
                   say('이 기기의 알림을 껐어요')
                 } else {
                   await turnOn()
@@ -156,7 +156,7 @@ export function MyInfoPage() {
         <button
           className="btn btn--ghost"
           onClick={async () => {
-            clearDeviceNotify()
+            await clearDeviceNotify()
             await logout()
             navigate('/', { replace: true })
           }}

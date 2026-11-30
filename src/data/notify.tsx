@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { call, supabase, useVersion } from './supabase'
+import { VAPID_PUBLIC_KEY } from '../config'
+import { call, showError, supabase, useVersion } from './supabase'
 
 /**
  * 알림 설정.
@@ -71,7 +72,7 @@ interface NotifyValue {
   device: DeviceState
   /** 이 기기에서 알림 받기를 켠다. 휴대폰이 허락을 물어본다 */
   turnOn: () => Promise<void>
-  turnOff: () => void
+  turnOff: () => Promise<void>
   /** 휴대폰 설정을 바꾸고 돌아왔을 때 다시 확인한다 */
   recheck: () => void
   types: Record<NotifyType, boolean>
@@ -105,6 +106,21 @@ export function NotifyProvider({ userId, children }: { userId: string; children:
     setWantOn(on)
   }, [])
 
+  // 이 기기가 서버에 등록돼 있는지 맞춰 본다. 다른 곳에서 알림을 지웠으면 꺼진 것으로 보인다
+  useEffect(() => {
+    if (!wantOn || !('serviceWorker' in navigator)) return
+    let alive = true
+    navigator.serviceWorker.getRegistration().then(async (reg) => {
+      const sub = await reg?.pushManager.getSubscription()
+      if (!alive) return
+      if (!sub) setDevice(false)
+      else void saveSubscription(sub, false)
+    })
+    return () => {
+      alive = false
+    }
+  }, [wantOn, setDevice])
+
   const value = useMemo<NotifyValue>(() => {
     void tick
     return {
@@ -112,10 +128,13 @@ export function NotifyProvider({ userId, children }: { userId: string; children:
       turnOn: async () => {
         if (!('Notification' in window)) return
         const result = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
-        setDevice(result === 'granted')
+        if (result === 'granted') setDevice(await subscribe())
         setTick((t) => t + 1)
       },
-      turnOff: () => setDevice(false),
+      turnOff: async () => {
+        await unsubscribe()
+        setDevice(false)
+      },
       recheck: () => setTick((t) => t + 1),
       types,
       setType: (type, on) => {
@@ -128,9 +147,54 @@ export function NotifyProvider({ userId, children }: { userId: string; children:
   return <NotifyContext.Provider value={value}>{children}</NotifyContext.Provider>
 }
 
-/** 로그아웃하면 그 기기의 알림은 꺼진다 */
+/** base64url 공개 키를 브라우저가 받는 모양으로 바꾼다 */
+function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
+  const pad = '='.repeat((4 - (base64url.length % 4)) % 4)
+  const raw = atob((base64url + pad).replace(/-/g, '+').replace(/_/g, '/'))
+  const out = new Uint8Array(new ArrayBuffer(raw.length))
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i)
+  return out
+}
+
+async function saveSubscription(sub: PushSubscription, showErrors = true): Promise<boolean> {
+  const json = sub.toJSON()
+  const args = { p_endpoint: sub.endpoint, p_p256dh: json.keys?.p256dh ?? '', p_auth: json.keys?.auth ?? '' }
+  if (showErrors) return (await call('save_push_subscription', args)) !== null
+  const { error } = await supabase.rpc('save_push_subscription', args)
+  return !error
+}
+
+/** 이 기기를 서버에 알림 받을 기기로 등록한다 */
+async function subscribe(): Promise<boolean> {
+  try {
+    const reg = await navigator.serviceWorker.ready
+    const sub =
+      (await reg.pushManager.getSubscription()) ??
+      (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }))
+    return await saveSubscription(sub)
+  } catch {
+    showError('이 기기에서 알림을 켜지 못했어요. 잠시 뒤에 다시 시도해 주세요')
+    return false
+  }
+}
+
+/** 이 기기의 알림 등록을 지운다 */
+async function unsubscribe() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration()
+    const sub = await reg?.pushManager.getSubscription()
+    if (!sub) return
+    await supabase.rpc('remove_push_subscription', { p_endpoint: sub.endpoint })
+    await sub.unsubscribe()
+  } catch {
+    // 지우지 못해도 서버는 휴대폰이 거절하면 그 기기를 스스로 지운다
+  }
+}
+
+/** 로그아웃하면 그 기기의 알림은 꺼진다. 로그인이 풀리기 전에 불러야 서버에서도 지울 수 있다 */
 // eslint-disable-next-line react-refresh/only-export-components
-export function clearDeviceNotify() {
+export async function clearDeviceNotify() {
+  await unsubscribe()
   write(DEVICE_KEY, 'off')
 }
 
