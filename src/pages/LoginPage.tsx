@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { EntryLayout } from '../components/EntryLayout'
+import { InstallLink } from '../components/InstallHelp'
 import { NAME_MAX, useAuth } from '../data/auth'
 
 type Step = 'start' | 'loading' | 'name'
@@ -49,6 +50,7 @@ export function LoginPage() {
             </svg>
             카카오로 시작하기
           </button>
+          <InstallLink />
         </>
       )}
 

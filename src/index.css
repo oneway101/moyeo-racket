@@ -849,3 +849,13 @@ a.btn { text-decoration: none; }
 .install-card strong { font-size: 18px !important; }
 .install-card span { font-size: 14px; color: var(--color-neutral-800); text-wrap: pretty; }
 .install-card .btn { flex: none; padding: 0 18px; }
+.install-link {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px;
+  border: none; border-radius: 14px; background: transparent; color: var(--color-accent-800);
+  text-align: left; cursor: pointer;
+}
+.install-link:hover { background: var(--color-accent-100); }
+.install-link svg { flex: none; }
+.install-link > span { display: flex; flex-direction: column; gap: 1px; }
+.install-link strong { font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
+.install-link > span > span { font-size: 14px; color: var(--color-neutral-700); }

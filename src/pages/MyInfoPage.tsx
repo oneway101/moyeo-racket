@@ -2,12 +2,11 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Confirm } from '../components/Confirm'
 import { FixGuide } from '../components/FixGuide'
-import { Sheet } from '../components/Sheet'
+import { InstallCard } from '../components/InstallHelp'
 import { initialOf } from '../components/MemberName'
 import { useToast } from '../components/useToast'
 import { useAuth } from '../data/auth'
 import { NICK_MAX, displayName, useClubs } from '../data/clubs'
-import { useInstall } from '../data/install'
 import { NOTIFY_TYPES, clearDeviceNotify, useNotify, type DeviceState } from '../data/notify'
 
 const DEVICE_TEXT: Record<DeviceState, { label: string; desc: string }> = {
@@ -33,8 +32,6 @@ export function MyInfoPage() {
   const [toast, say] = useToast()
   const [nick, setNick] = useState(current?.nick ?? '')
   const [guideOpen, setGuideOpen] = useState(false)
-  const { way, install } = useInstall()
-  const [installGuide, setInstallGuide] = useState<'ios' | 'kakao' | 'menu' | null>(null)
   const [leaving, setLeaving] = useState(false)
 
   if (!current || !account?.name) return null
@@ -61,24 +58,7 @@ export function MyInfoPage() {
       {toast && <div role="status" className="alert alert--ok toast">{toast}</div>}
 
       <div className="section">
-        {way !== 'installed' && (
-          <div className="card install-card">
-            <div>
-              <strong>앱으로 설치하기</strong>
-              <span>홈 화면에 아이콘이 생기고, 주소창 없이 앱처럼 열려요. 아이폰은 설치해야 알림을 받을 수 있어요.</span>
-            </div>
-            <button
-              className="btn btn--primary btn--small"
-              onClick={async () => {
-                if (way === 'prompt') {
-                  if (await install()) say('앱을 설치했어요')
-                } else setInstallGuide(way)
-              }}
-            >
-              {way === 'prompt' ? '설치' : '방법 보기'}
-            </button>
-          </div>
-        )}
+        <InstallCard onInstalled={() => say('앱을 설치했어요')} />
 
         <div className={`card notify-card${locked ? ' notify-card--locked' : ''}`}>
           <div className="toggle-row">
@@ -185,21 +165,6 @@ export function MyInfoPage() {
         </button>
         <p className="hint center">로그아웃하면 이 기기의 알림도 꺼져요</p>
       </div>
-
-      {installGuide === 'menu' && (
-        <Sheet title="브라우저 메뉴에서 설치해 주세요" onClose={() => setInstallGuide(null)}>
-          <ol className="steps">
-            <li><span>1</span>오른쪽 위(삼성 인터넷은 아래) 메뉴 버튼을 눌러요</li>
-            <li><span>2</span>"앱 설치" 또는 "홈 화면에 추가"를 골라요</li>
-            <li><span>3</span>홈 화면에 생긴 모여라켓 아이콘으로 열어요</li>
-          </ol>
-          <p className="hint">메뉴에 없으면 크롬이나 삼성 인터넷으로 이 주소를 열어 주세요.</p>
-          <button className="btn btn--ghost btn--small" onClick={() => setInstallGuide(null)}>닫기</button>
-        </Sheet>
-      )}
-      {(installGuide === 'ios' || installGuide === 'kakao') && (
-        <FixGuide state={installGuide} onClose={() => setInstallGuide(null)} />
-      )}
 
       {guideOpen && (
         <FixGuide
