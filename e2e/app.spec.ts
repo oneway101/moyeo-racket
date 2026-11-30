@@ -251,6 +251,16 @@ test.describe.serial('모여라켓', () => {
     await expect(m2.getByRole('heading', { name: /어느 클럽에/ })).toBeVisible()
   })
 
+  test('앱 설치: 설치 창을 띄울 수 없는 브라우저에서는 메뉴로 설치하는 방법을 보여준다', async () => {
+    await m1.goto('/me')
+    const card = m1.locator('.install-card')
+    await expect(card).toContainText('앱으로 설치하기')
+    // 시험용 브라우저는 크롬의 설치 신호를 보내지 않아서 "방법 보기"가 나온다
+    await card.getByRole('button', { name: '방법 보기' }).click()
+    await expect(m1.getByRole('dialog', { name: '브라우저 메뉴에서 설치해 주세요' })).toBeVisible()
+    await m1.getByRole('dialog').getByRole('button', { name: '닫기' }).click()
+  })
+
   test('운영진이 혼자면 클럽을 나갈 수 없다', async () => {
     await admin.goto('/me')
     await admin.getByRole('button', { name: '이 클럽 나가기' }).click()

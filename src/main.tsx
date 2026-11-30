@@ -2,6 +2,10 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { captureInstallPrompt } from './data/install'
+
+// 크롬이 "설치할 수 있어요"라고 알려 주는 신호는 화면이 그려지기 전에 올 수 있어서 가장 먼저 받아 둔다
+captureInstallPrompt()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

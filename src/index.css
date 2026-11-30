@@ -842,3 +842,10 @@ a.btn { text-decoration: none; }
   padding: 14px 18px; border-radius: var(--radius-md); background: var(--color-neutral-900); color: #fff;
   font-size: 16px; font-weight: 700; box-shadow: var(--shadow-lg); text-wrap: pretty;
 }
+
+/* 앱 설치 */
+.install-card { flex-direction: row; align-items: center; gap: 12px; padding: 16px 18px; border: 2px solid var(--color-accent-300); background: var(--color-accent-100); }
+.install-card > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.install-card strong { font-size: 18px !important; }
+.install-card span { font-size: 14px; color: var(--color-neutral-800); text-wrap: pretty; }
+.install-card .btn { flex: none; padding: 0 18px; }
