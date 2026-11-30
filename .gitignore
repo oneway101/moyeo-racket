@@ -23,3 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 shots
+e2e/.sessions.json
+test-results
+playwright-report

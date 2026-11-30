@@ -1,0 +1,25 @@
+# 코드를 올릴 때마다 코드 검사, 규칙 검사(48개), 빌드를 자동으로 돌린다.
+# 실제 서버가 필요한 화면 시험(npm run e2e)과 서버 규칙 시험(npm run test:db)은 비밀 토큰이 필요해서 여기서는 돌리지 않는다.
+name: 검사
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 코드 검사
+        run: npm run lint
+      - name: 규칙 검사
+        run: npm test
+      - name: 빌드
+        run: npm run build
