@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { VAPID_PUBLIC_KEY } from '../config'
-import { call, showError, supabase, useVersion } from './supabase'
+import { call, reportProblem, showError, supabase, useVersion } from './supabase'
 
 /**
  * 알림 설정.
@@ -127,8 +127,18 @@ export function NotifyProvider({ userId, children }: { userId: string; children:
       device: detectDevice(wantOn),
       turnOn: async () => {
         if (!('Notification' in window)) return
-        const result = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
+        let result: NotificationPermission
+        try {
+          result = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
+        } catch (e) {
+          reportProblem('push-permission', describe(e))
+          result = Notification.permission
+        }
         if (result === 'granted') setDevice(await subscribe())
+        else if (result === 'denied') {
+          reportProblem('push-permission', '거절됨')
+          showError('알림이 차단돼 있어요. 해결 방법 보기를 눌러 주세요')
+        } else showError('알림을 받으려면 휴대폰이 물어볼 때 "허용"을 눌러 주세요')
         setTick((t) => t + 1)
       },
       turnOff: async () => {
@@ -164,16 +174,39 @@ async function saveSubscription(sub: PushSubscription, showErrors = true): Promi
   return !error
 }
 
+/** 정해진 시간 안에 끝나지 않으면 실패로 본다 */
+function within<T>(ms: number, p: Promise<T>, what: string): Promise<T> {
+  return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`${what} 시간 초과`)), ms))])
+}
+
+/** 서비스 워커가 준비될 때까지 기다린다. 등록이 안 돼 있으면 지금 등록한다 */
+async function readyWorker(): Promise<ServiceWorkerRegistration> {
+  if (!(await navigator.serviceWorker.getRegistration())) await navigator.serviceWorker.register('/sw.js')
+  return within(10_000, navigator.serviceWorker.ready, '서비스 워커 준비')
+}
+
+const describe = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e))
+
 /** 이 기기를 서버에 알림 받을 기기로 등록한다 */
 async function subscribe(): Promise<boolean> {
+  let step = '서비스 워커'
   try {
-    const reg = await navigator.serviceWorker.ready
+    const reg = await readyWorker()
+    step = '알림 서비스 등록'
     const sub =
       (await reg.pushManager.getSubscription()) ??
-      (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }))
-    return await saveSubscription(sub)
-  } catch {
-    showError('이 기기에서 알림을 켜지 못했어요. 잠시 뒤에 다시 시도해 주세요')
+      (await within(20_000, reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) }), '알림 서비스 등록'))
+    step = '서버 저장'
+    const saved = await saveSubscription(sub)
+    if (!saved) reportProblem('push-subscribe', '서버 저장 실패')
+    return saved
+  } catch (e) {
+    reportProblem('push-subscribe', `${step} 단계: ${describe(e)}`)
+    showError(
+      step === '알림 서비스 등록'
+        ? '휴대폰의 알림 서비스에 등록하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요'
+        : '이 기기에서 알림을 켜지 못했어요. 앱을 닫았다가 다시 열고 시도해 주세요',
+    )
     return false
   }
 }

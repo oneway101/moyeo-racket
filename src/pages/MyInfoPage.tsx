@@ -6,6 +6,7 @@ import { InstallCard } from '../components/InstallHelp'
 import { initialOf } from '../components/MemberName'
 import { useToast } from '../components/useToast'
 import { useAuth } from '../data/auth'
+import { reportProblem } from '../data/supabase'
 import { NICK_MAX, displayName, useClubs } from '../data/clubs'
 import { NOTIFY_TYPES, clearDeviceNotify, useNotify, type DeviceState } from '../data/notify'
 
@@ -32,6 +33,7 @@ export function MyInfoPage() {
   const [toast, say] = useToast()
   const [nick, setNick] = useState(current?.nick ?? '')
   const [guideOpen, setGuideOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [leaving, setLeaving] = useState(false)
 
   if (!current || !account?.name) return null
@@ -64,7 +66,7 @@ export function MyInfoPage() {
           <div className="toggle-row">
             <span>
               <strong>이 기기에서 알림 받기</strong>
-              <span className={device === 'on' ? 'state-on' : undefined}>{text.label}</span>
+              <span className={device === 'on' ? 'state-on' : undefined}>{busy ? '확인하는 중…' : text.label}</span>
             </span>
             <button
               type="button"
@@ -72,14 +74,23 @@ export function MyInfoPage() {
               className="switch"
               aria-checked={device === 'on'}
               aria-label="이 기기에서 알림 받기"
-              disabled={locked}
+              aria-disabled={locked}
               onClick={async () => {
+                // 켤 수 없는 상태면 해결 방법을 보여준다
+                if (locked) {
+                  reportProblem('push-locked', `${device} / 권한 ${'Notification' in window ? Notification.permission : '없음'}`)
+                  setGuideOpen(true)
+                  return
+                }
+                if (busy) return
+                setBusy(true)
                 if (device === 'on') {
                   await turnOff()
                   say('이 기기의 알림을 껐어요')
                 } else {
                   await turnOn()
                 }
+                setBusy(false)
               }}
             >
               <span />

@@ -504,7 +504,7 @@ a.btn { text-decoration: none; }
 }
 .switch[aria-checked='true'] { background: var(--color-accent-600); }
 .switch[aria-checked='true'] span { left: 32px; }
-.switch:disabled { background: var(--color-neutral-300); cursor: not-allowed; }
+.switch:disabled, .switch[aria-disabled='true'] { background: var(--color-neutral-300); cursor: not-allowed; }
 
 /* 홈 달력 */
 .tabs--dark { background: var(--color-accent-800); }

@@ -74,3 +74,11 @@ if (typeof window !== 'undefined') {
   setInterval(() => document.visibilityState === 'visible' && refresh(), 20_000)
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refresh())
 }
+
+/**
+ * 휴대폰에서 생긴 문제를 서버에 남긴다. 실제 기기에서만 생기는 문제를 찾는 데 쓴다.
+ * 남기다 실패해도 앱 사용에는 영향이 없다.
+ */
+export function reportProblem(place: string, message: string) {
+  void supabase.rpc('report_problem', { p_place: place, p_message: message.slice(0, 500), p_user_agent: navigator.userAgent.slice(0, 300) })
+}
