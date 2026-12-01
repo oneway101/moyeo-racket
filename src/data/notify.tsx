@@ -127,12 +127,16 @@ export function NotifyProvider({ userId, children }: { userId: string; children:
       device: detectDevice(wantOn),
       turnOn: async () => {
         if (!('Notification' in window)) return
+        reportProblem('push-start', `권한 ${Notification.permission} / 설치앱 ${isStandalone()} / 서비스워커 ${!!navigator.serviceWorker?.controller}`)
         let result: NotificationPermission
         try {
-          result = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
+          result = Notification.permission === 'default' ? await askPermission() : Notification.permission
         } catch (e) {
-          reportProblem('push-permission', describe(e))
-          result = Notification.permission
+          // 허용 창이 뜨지 않고 대답도 오지 않으면 여기로 온다
+          reportProblem('push-permission', `${describe(e)} / 지금 권한 ${Notification.permission}`)
+          showError('알림 허용 창이 뜨지 않았어요. 해결 방법 보기를 눌러 휴대폰 설정에서 알림을 허용해 주세요')
+          setTick((t) => t + 1)
+          return
         }
         if (result === 'granted') setDevice(await subscribe())
         else if (result === 'denied') {
@@ -177,6 +181,18 @@ async function saveSubscription(sub: PushSubscription, showErrors = true): Promi
 /** 정해진 시간 안에 끝나지 않으면 실패로 본다 */
 function within<T>(ms: number, p: Promise<T>, what: string): Promise<T> {
   return Promise.race([p, new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`${what} 시간 초과`)), ms))])
+}
+
+/**
+ * 휴대폰에 알림 허용을 묻는다. 오래된 브라우저는 대답을 콜백으로 주고,
+ * 어떤 브라우저는 창을 띄우지 않고 대답도 하지 않아서 15초가 지나면 실패로 본다
+ */
+function askPermission(): Promise<NotificationPermission> {
+  const asked = new Promise<NotificationPermission>((resolve) => {
+    const maybe = Notification.requestPermission((answer) => resolve(answer))
+    if (maybe && typeof maybe.then === 'function') maybe.then(resolve)
+  })
+  return within(15_000, asked, '알림 허용 묻기')
 }
 
 /** 서비스 워커가 준비될 때까지 기다린다. 등록이 안 돼 있으면 지금 등록한다 */
