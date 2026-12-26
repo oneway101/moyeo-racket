@@ -99,7 +99,7 @@ export function HomePage() {
     const classes = [
       'month-day',
       date < today && 'month-day--past',
-      date >= today && attending && 'month-day--attend',
+      attending && 'month-day--attend',
       needed && 'month-day--needs',
       date === sel && 'month-day--on',
     ]

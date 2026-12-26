@@ -561,15 +561,15 @@ a.btn { text-decoration: none; }
 .month-count { display: flex; align-items: center; gap: 3px; font-size: 15px; line-height: 19px; font-weight: 700; white-space: nowrap; }
 .month-count--many { font-size: 13.5px; letter-spacing: -0.3px; }
 .month-day--past { color: var(--color-neutral-700); }
-/* 참석하는 날은 날짜 뒤에 테니스공을 놓는다 */
+/* 참석하는 날은 날짜 뒤에 테니스공을 놓는다. 모임이 지난 뒤에도 그대로 남기고, 공 위의 숫자는 늘 진하게 쓴다 */
 .month-day--attend strong {
+  color: var(--color-text);
   background: center / 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'%3E%3CclipPath id='c'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3C/clipPath%3E%3Ccircle cx='36' cy='36' r='35' fill='%23cbe034'/%3E%3Cg clip-path='url(%23c)' fill='none' stroke='%23fff' stroke-width='5.5'%3E%3Cpath transform='rotate(-59 36 36)' d='M2 2Q36 28 70 2M2 70Q36 44 70 70'/%3E%3C/g%3E%3C/svg%3E");
 }
 .month-day--needs .month-count { padding: 0 3px; border-radius: 3px; background: linear-gradient(transparent 40%, #cfe9d5 40%); }
 .month-day--on { background: var(--color-accent-600); color: #fff; }
 /* 진초록 칸에서는 흰 글자가 잘 보이도록 밑줄로 긋는다 */
 .month-day--on.month-day--needs .month-count { border-radius: 0; background: linear-gradient(transparent 86%, #cfe9d5 86%); }
-.month-day--on.month-day--attend strong { color: var(--color-text); }
 
 .month-group { display: flex; flex-direction: column; gap: 12px; }
 .month-group h2 { margin-bottom: -2px; font-size: 24px; line-height: 1.3; }
