@@ -170,7 +170,7 @@ test.describe.serial('모여라켓', () => {
     await admin.locator('.meeting-card', { hasText: '정원 2 모임' }).click()
     await admin.getByRole('button', { name: '지금 마감하기' }).click()
     await admin.locator('.dialog').getByRole('button', { name: '지금 마감' }).click()
-    await expect(admin.locator('.phase').first()).toHaveText('마감')
+    await expect(admin.locator('.ticket-foot .left')).toHaveText('마감')
     await m2.reload()
     await expect(m2.getByRole('button', { name: '참석' })).toBeDisabled()
     await expect(m2.getByText('마감 후 변경은 운영진에게 요청해 주세요')).toBeVisible()
