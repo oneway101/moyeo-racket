@@ -1,81 +1,102 @@
-import { addDate, dateParts, daysInMonth, kstParts } from './time'
+import { addDate, DAY_MS, dateParts, daysInMonth, kstParts, WEEKDAYS_MON, weekdayMon } from './time'
 
 /**
  * 정기 모임의 반복 규칙. 날짜는 한국 시간 기준의 "2026-11-21" 문자열로 다룬다.
+ * 서버의 occurs_on 함수(supabase/migrations)와 같은 규칙이어야 한다.
  *
- * 반복 기준은 첫 모임 날짜에서 만든 네 가지 중 하나다.
- * - 매주 그 요일, 격주 그 요일
- * - 매월 그 날짜. 그 날짜가 없는 달은 말일에 연다
- * - 매월 몇째 주 그 요일. 첫 모임이 그 달의 마지막 그 요일이면 "매월 마지막 주 그 요일"
+ * - weekly: every주마다 고른 요일들. 주는 월요일에 시작한다
+ * - monthlyDate: 매월 첫 모임과 같은 날짜. 그 날짜가 없는 달은 말일에 연다
+ * - monthlyNth: 매월 고른 몇째 주의 고른 요일들
+ *
+ * 첫 모임의 요일과 몇째 주는 늘 규칙에 들어 있다.
  */
 
-export type Repeat = 'weekly' | 'biweekly' | 'monthlyDate' | 'monthlyNth'
+export type Repeat = 'weekly' | 'monthlyDate' | 'monthlyNth'
 
-const WEEKDAY_NAMES = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일']
-const NTH_NAMES = ['첫째', '둘째', '셋째', '넷째']
+/** 몇째 주에서 마지막 주를 뜻하는 값. 다섯째 그 요일은 언제나 마지막이라 겹치지 않는다 */
+export const LAST_WEEK = 5
+export const EVERY_MAX = 4
 
-/** 그 달에서 몇째 그 요일인지. 마지막 그 요일이면 'last' */
-export function nthWeekday(date: string): number | 'last' {
+export interface RepeatRule {
+  repeat: Repeat
+  /** 몇 주마다. weekly에만 쓴다 */
+  every: number
+  /** 월요일이 0. weekly와 monthlyNth에 쓴다 */
+  weekdays: number[]
+  /** 1~4와 LAST_WEEK. monthlyNth에만 쓴다 */
+  nths: number[]
+}
+
+const NTH_NAMES = ['첫째', '둘째', '셋째', '넷째', '마지막']
+
+/** 그 달에서 몇째 그 요일인지. 마지막 그 요일이면 LAST_WEEK */
+export function nthWeekday(date: string): number {
   const { day } = dateParts(date)
-  if (day + 7 > daysInMonth(date)) return 'last'
-  return Math.ceil(day / 7)
+  return day + 7 > daysInMonth(date) ? LAST_WEEK : Math.ceil(day / 7)
 }
 
-const weekdayName = (date: string) => WEEKDAY_NAMES[(new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7]
-
-/** "매주 토요일", "격주 토요일", "매월 21일", "매월 셋째 주 토요일", "매월 마지막 주 토요일" */
-export function repeatLabel(repeat: Repeat, firstDate: string): string {
-  const wd = weekdayName(firstDate)
-  if (repeat === 'weekly') return `매주 ${wd}`
-  if (repeat === 'biweekly') return `격주 ${wd}`
-  if (repeat === 'monthlyDate') return `매월 ${dateParts(firstDate).day}일`
-  const nth = nthWeekday(firstDate)
-  return `매월 ${nth === 'last' ? '마지막' : NTH_NAMES[nth - 1]} 주 ${wd}`
+/** 그 날짜가 고른 몇째 주에 드는지. 넷째이면서 마지막인 날은 둘 중 하나만 골라도 든다 */
+function inNths(date: string, nths: number[]): boolean {
+  return nths.includes(Math.ceil(dateParts(date).day / 7)) || nths.includes(nthWeekday(date))
 }
 
-/** 년, 월(1~12)의 그 날짜. 그 날짜가 없으면 말일 */
-function dayInMonth(year: number, month: number, day: number): string {
-  const last = new Date(Date.UTC(year, month, 0)).getUTCDate()
-  return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`
-}
-
-/** 년, 월의 n번째(또는 마지막) 그 요일. 요일은 일요일이 0 */
-function nthInMonth(year: number, month: number, weekday: number, nth: number | 'last'): string {
-  if (nth === 'last') {
-    const last = new Date(Date.UTC(year, month, 0))
-    const back = (last.getUTCDay() - weekday + 7) % 7
-    return last.toISOString().slice(0, 10).replace(/\d{2}$/, String(last.getUTCDate() - back).padStart(2, '0'))
+/** 첫 모임의 요일과 몇째 주를 넣고 순서대로 정리한다 */
+export function withFirstDate(rule: RepeatRule, firstDate: string): RepeatRule {
+  const sorted = (list: number[]) => [...new Set(list)].sort((a, b) => a - b)
+  return {
+    ...rule,
+    weekdays: sorted([...rule.weekdays, weekdayMon(firstDate)]),
+    nths: sorted(inNths(firstDate, rule.nths) ? rule.nths : [...rule.nths, nthWeekday(firstDate)]),
   }
-  const first = new Date(Date.UTC(year, month - 1, 1))
-  const forward = (weekday - first.getUTCDay() + 7) % 7
-  return dayInMonth(year, month, 1 + forward + (nth - 1) * 7)
 }
 
-/** k번째 회차의 날짜. 첫 모임이 0번째다 */
-export function occurrenceAt(firstDate: string, repeat: Repeat, k: number): string {
-  if (repeat === 'weekly') return addDate(firstDate, 7 * k)
-  if (repeat === 'biweekly') return addDate(firstDate, 14 * k)
-  const { year, month, day } = dateParts(firstDate)
-  const total = year * 12 + (month - 1) + k
-  const y = Math.floor(total / 12), m = (total % 12) + 1
-  if (repeat === 'monthlyDate') return dayInMonth(y, m, day)
-  return nthInMonth(y, m, new Date(`${firstDate}T00:00:00Z`).getUTCDay(), nthWeekday(firstDate))
+/** "매주 화·목요일", "격주 토요일", "3주마다 토요일", "매월 21일", "매월 첫째·셋째 주 토요일" */
+export function repeatLabel(rule: RepeatRule, firstDate: string): string {
+  const { repeat, every, weekdays, nths } = withFirstDate(rule, firstDate)
+  if (repeat === 'monthlyDate') return `매월 ${dateParts(firstDate).day}일`
+  const days = weekdays.length === 7 ? '모든 요일' : `${weekdays.map((d) => WEEKDAYS_MON[d]).join('·')}요일`
+  if (repeat === 'monthlyNth') return `매월 ${nths.map((n) => NTH_NAMES[n - 1]).join('·')} 주 ${days}`
+  return `${everyLabel(every)} ${days}`
 }
+
+export function everyLabel(every: number): string {
+  return every === 1 ? '매주' : every === 2 ? '격주' : `${every}주마다`
+}
+
+/** 그 날짜에 모임이 있는지. rule은 withFirstDate를 거친 것이어야 한다 */
+function occursOn(date: string, firstDate: string, rule: RepeatRule): boolean {
+  if (rule.repeat === 'monthlyDate') {
+    return dateParts(date).day === Math.min(dateParts(firstDate).day, daysInMonth(date))
+  }
+  if (!rule.weekdays.includes(weekdayMon(date))) return false
+  if (rule.repeat === 'monthlyNth') return inNths(date, rule.nths)
+  const monday = (d: string) => Date.parse(addDate(d, -weekdayMon(d)))
+  return ((monday(date) - monday(firstDate)) / (7 * DAY_MS)) % rule.every === 0
+}
+
+/** 회차를 찾아 볼 날 수. 매월 한 번씩 99회를 넘게 담는다 */
+const SEARCH_DAYS = 3100
 
 /**
  * fromDate 이후(그날 포함)의 회차 날짜를 count개까지 돌려준다.
  * 첫 모임보다 앞선 회차는 만들지 않고, 종료일이 있으면 그보다 뒤의 회차도 만들지 않는다.
  */
 export function upcomingDates(
-  firstDate: string, repeat: Repeat, endDate: string | null, fromDate: string, count: number,
+  firstDate: string, rule: RepeatRule, endDate: string | null, fromDate: string, count: number,
 ): string[] {
+  const full = withFirstDate(rule, firstDate)
   const out: string[] = []
-  for (let k = 0; out.length < count && k < 1200; k++) {
-    const date = occurrenceAt(firstDate, repeat, k)
+  let date = fromDate > firstDate ? fromDate : firstDate
+  for (let i = 0; out.length < count && i < SEARCH_DAYS; i++, date = addDate(date, 1)) {
     if (endDate && date > endDate) break
-    if (date >= fromDate) out.push(date)
+    if (occursOn(date, firstDate, full)) out.push(date)
   }
   return out
+}
+
+/** 첫 모임부터 세어 count번째 모임의 날짜. 횟수로 반복을 끝낼 때 종료일로 쓴다 */
+export function dateOfCount(firstDate: string, rule: RepeatRule, count: number): string {
+  return upcomingDates(firstDate, rule, null, firstDate, count)[count - 1]
 }
 
 /** 모임 시각보다 얼마나 앞서 열리고 닫히는지를 "모임 7일 전 같은 시각", "모임 2일 전 20:00"처럼 말한다 */

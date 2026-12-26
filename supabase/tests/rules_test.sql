@@ -40,8 +40,8 @@ begin
     'closes_at', now() + interval '1 day', 'capacity', 2, 'open_rule', 'custom', 'close_rule', 'custom', 'guest_allowed', true, 'guest_in_capacity', true));
   mt2 := save_meeting(club, null, jsonb_build_object('title', '시작 전 모임', 'at', now() + interval '10 days', 'opens_at', now() + interval '3 days',
     'closes_at', now() + interval '9 days', 'open_rule', 'custom', 'close_rule', 'custom'));
-  begin perform save_meeting(club, null, jsonb_build_object('title', 'x', 'at', now() + interval '20 days', 'opens_at', now(), 'closes_at', now() + interval '19 days', 'open_rule','custom','close_rule','custom'));
-    log := log || 'FAIL open-14d; '; exception when others then log := log || 'ok open-14d; '; end;
+  begin perform save_meeting(club, null, jsonb_build_object('title', 'x', 'at', now() + interval '30 days', 'opens_at', now(), 'closes_at', now() + interval '29 days', 'open_rule','custom','close_rule','custom'));
+    log := log || 'FAIL open-28d; '; exception when others then log := log || 'ok open-28d; '; end;
   begin perform save_meeting(club, null, jsonb_build_object('title', 'x', 'capacity', 4, 'min_people', 6, 'at', now() + interval '2 days', 'opens_at', now(), 'closes_at', now() + interval '1 day', 'open_rule','custom','close_rule','custom'));
     log := log || 'FAIL min>cap; '; exception when others then log := log || 'ok min>cap; '; end;
 
@@ -114,6 +114,19 @@ begin
   exception when others then log := log || 'ok skip-made-blocked; '; end;
   perform stop_template(tpl);
   select count(*) into n from meetings where template_id = tpl; log := log || case when n = 0 then 'ok stop; ' else 'FAIL stop '||n||'; ' end;
+
+  -- 여러 요일: 내일과 모레 요일을 고르고 28일 전에 열면 28일 안의 회차가 모두 만들어진다
+  tpl := save_template(club, null, jsonb_build_object('title', '두 요일', 'first_at', now() + interval '1 day', 'repeat', 'weekly', 'repeat_every', 2,
+    'weekdays', jsonb_build_array(0, 1, 2, 3, 4, 5, 6), 'nths', '[]'::jsonb,
+    'open_rule', 'custom', 'open_offset_ms', 28 * 86400000::bigint, 'close_rule', 'custom', 'close_offset_ms', 3600000));
+  select count(*) into n from meetings where template_id = tpl; log := log || case when n between 13 and 15 then 'ok template-weekdays; ' else 'FAIL template-weekdays '||n||'; ' end;
+  begin perform save_template(club, null, jsonb_build_object('title', '안 맞음', 'first_at', now() + interval '1 day', 'repeat', 'weekly',
+    'weekdays', '[]'::jsonb, 'open_rule', '7', 'open_offset_ms', 7 * 86400000, 'close_rule', '1', 'close_offset_ms', 86400000)); log := log || 'FAIL template-first; ';
+  exception when others then log := log || 'ok template-first-must-match; '; end;
+  -- 예전에 만든 정기 모임은 새 칸이 비어 있어도 그대로 반복한다
+  log := log || case when occurs_on('2026-12-05', '2026-11-21', 'biweekly', 1, null, null) and not occurs_on('2026-11-28', '2026-11-21', 'biweekly', 1, null, null)
+    and occurs_on('2027-02-28', '2027-01-31', 'monthlyDate', 1, null, null) and occurs_on('2026-12-26', '2026-11-28', 'monthlyNth', 1, null, null)
+    then 'ok template-legacy; ' else 'FAIL template-legacy; ' end;
 
   raise exception 'RESULT: %', log;
 end $test$;
