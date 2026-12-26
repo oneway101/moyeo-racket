@@ -3,7 +3,7 @@
  * - 알림(웹 푸시)을 받아 보여주고, 누르면 그 모임 화면을 연다.
  * 모임과 투표 데이터는 저장해 두지 않는다. 늘 서버의 최신 내용을 보여주기 위해서다.
  */
-const CACHE = 'moyeo-shell-v1'
+const CACHE = 'moyeo-shell-v2'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['/', '/manifest.webmanifest', '/icons/icon-192.png'])))
@@ -65,7 +65,8 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title || '모여라켓', {
       body: data.body || '',
       icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      // 안드로이드 맨 위 줄에 뜨는 그림. 투명 바탕에 흰색 하나여야 흰 네모로 보이지 않는다
+      badge: '/icons/badge-96.png',
       lang: 'ko',
       tag: data.tag,
       data: { url: data.url || '/' },
