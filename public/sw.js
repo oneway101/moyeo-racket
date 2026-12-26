@@ -64,8 +64,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || '모여라켓', {
       body: data.body || '',
-      // 알림에 크게 뜨는 도장. 아이폰은 이 그림 대신 늘 앱 아이콘을 보여준다
-      icon: '/icons/notify-192.png',
+      icon: '/icons/icon-192.png',
       // 안드로이드 맨 위 줄에 뜨는 그림. 투명 바탕에 흰색 하나여야 흰 네모로 보이지 않는다
       badge: '/icons/badge-96.png',
       lang: 'ko',
