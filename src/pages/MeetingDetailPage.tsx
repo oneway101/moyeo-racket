@@ -111,9 +111,6 @@ export function MeetingDetailPage() {
         {roster.canceledMe && (
           <div className="alert alert--warn">운영진이 취소 처리했어요. 변경은 운영진에게 요청해 주세요.</div>
         )}
-        {!open && !ready && !roster.canceled && !roster.canceledMe && (
-          <div className="alert alert--plain">투표가 마감되어 바꿀 수 없어요. 변경은 운영진에게 요청해 주세요.</div>
-        )}
         <div className="vote-buttons">
           <button
             className={`vote-btn vote-btn--attend${isIn ? ' vote-btn--on' : ''}${place.state === 'wait' ? ' vote-btn--wait' : ''}`}
@@ -143,6 +140,9 @@ export function MeetingDetailPage() {
         </div>
         {open && place.state !== 'none' && (
           <p className="hint center">한 번 더 누르면 투표가 취소돼요</p>
+        )}
+        {!open && !ready && !roster.canceled && !roster.canceledMe && (
+          <p className="hint center">마감 후 변경은 운영진에게 요청해 주세요</p>
         )}
 
         <div className="extras">

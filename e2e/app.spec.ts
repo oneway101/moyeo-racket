@@ -173,7 +173,7 @@ test.describe.serial('모여라켓', () => {
     await expect(admin.locator('.phase').first()).toHaveText('마감')
     await m2.reload()
     await expect(m2.getByRole('button', { name: '참석' })).toBeDisabled()
-    await expect(m2.getByText('투표가 마감되어 바꿀 수 없어요')).toBeVisible()
+    await expect(m2.getByText('마감 후 변경은 운영진에게 요청해 주세요')).toBeVisible()
   })
 
   test('마감 뒤 취소 처리하면 기록이 남고, 본인에게 운영진 취소로 보인다', async () => {
