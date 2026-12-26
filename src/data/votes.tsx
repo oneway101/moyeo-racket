@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useClubs } from './clubs'
+import { displayName, useClubs } from './clubs'
 import { useMeetings, type Meeting } from './meetings'
 import { closeProcess, guestLine, lineUp, memberSeats, placeOf, previewWait, type Guest, type Place, type Vote, type Voter } from './roster'
 import { call, supabase, useVersion } from './supabase'
@@ -218,6 +218,12 @@ export function VotesProvider({ children }: { children: ReactNode }) {
   }, [data, members, myId])
 
   return <VotesContext.Provider value={value}>{children}</VotesContext.Provider>
+}
+
+/** 두 줄로 놓은 명단에서 한 줄을 다 쓸 사람. 늦참 시각이나 데려온 회원이 붙거나 이름이 길 때다 */
+// eslint-disable-next-line react-refresh/only-export-components
+export function needsWide(r: Row): boolean {
+  return r.lateTime !== null || r.guestOf !== null || displayName(r.name, r.nick).length > 9
 }
 
 /** 늦참 도착 시간의 처음 값. 모임 시각 30분 뒤 (한국 시간) */

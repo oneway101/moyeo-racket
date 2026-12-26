@@ -4,7 +4,7 @@ import { Hero } from '../../components/Hero'
 import { useToast } from '../../components/useToast'
 import { useMeetings, type Meeting, type MeetingStatus } from '../../data/meetings'
 import { attendLine } from '../../data/status'
-import { formatKst, formatKstDay, formatSpan } from '../../data/time'
+import { DAY_MS, dateParts, formatKstDay, formatSpan, kstParts, toneOf } from '../../data/time'
 import { useVotes, type Roster } from '../../data/votes'
 
 const LABEL: Record<MeetingStatus, string> = { open: '진행 중', ready: '시작 전', closed: '마감' }
@@ -21,6 +21,30 @@ function countText(m: Meeting, roster: Roster): string {
 }
 
 const time = (iso: string) => new Date(iso).getTime()
+
+/** 목록의 모임 하나. 홈처럼 왼쪽에 날짜가 있고, 마감이 24시간 안쪽일 때만 빨갛다 */
+function MeetingLink({ meeting: m, roster, now }: { meeting: Meeting; roster: Roster; now: number }) {
+  const at = kstParts(m.at)
+  const { wd } = dateParts(at.date)
+  const tone = toneOf(wd)
+  const soon = m.status === 'open' && time(m.closesAt) - now < DAY_MS
+  return (
+    <Link to={`/admin/meetings/${m.id}`} className={`meeting-card day-card${tone ? ` day-card--${tone}` : ''}${m.status === 'closed' ? ' meeting-card--closed' : ''}`}>
+      <span className="day-date">
+        <strong>{at.day}</strong>
+        <span className={tone ? `wd-${tone}` : undefined}>{at.month}월 {wd}</span>
+      </span>
+      <span className="meeting-info">
+        <span className="vote-when">{at.time}{m.templateId && <span className="pill">정기</span>}</span>
+        <strong className="vote-title">{m.title}</strong>
+        <span className="vote-foot">
+          <span>{countText(m, roster)}</span>
+          <span className={soon ? 'left left--soon' : 'left'}>{rightText(m, now)}</span>
+        </span>
+      </span>
+    </Link>
+  )
+}
 
 /** 모임 관리 목록. 시작 전, 진행 중, 마감된 모임을 모두 보여준다 */
 export function MeetingsPage() {
@@ -85,20 +109,7 @@ export function MeetingsPage() {
               </div>
               {g.items.length === 0 && <span className="hint pad">{LABEL[g.status]} 모임이 없어요</span>}
               {g.items.map((m) => (
-                <Link key={m.id} to={`/admin/meetings/${m.id}`} className={`meeting-card meeting-card--${m.status}`}>
-                  <div className="meeting-card-top">
-                    <span className="pills">
-                      <span className={`pill pill--${m.status}`}>{LABEL[m.status]}</span>
-                      {m.templateId && <span className="pill pill--reg">정기</span>}
-                    </span>
-                    <span className="meeting-right">{rightText(m, now)}</span>
-                  </div>
-                  <strong>{m.title}</strong>
-                  <div className="meeting-card-bottom">
-                    <span>{formatKst(m.at)}</span>
-                    <span>{countText(m, rosterOf(m))}</span>
-                  </div>
-                </Link>
+                <MeetingLink key={m.id} meeting={m} roster={rosterOf(m)} now={now} />
               ))}
             </section>
           ))}

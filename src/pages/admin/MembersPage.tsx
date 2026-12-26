@@ -43,7 +43,7 @@ export function MembersPage() {
 
   return (
     <>
-      <Hero title="회원 관리" onBack={() => navigate('/admin')} backLabel="관리로 돌아가기">
+      <Hero title="회원 관리" dark onBack={() => navigate('/admin')} backLabel="관리로 돌아가기">
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'pending'} onClick={() => setTab('pending')}>
             승인 대기

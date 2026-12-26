@@ -4,6 +4,8 @@ interface Props {
   title: string
   /** 관리 화면은 어둡게 쓴다 */
   dark?: boolean
+  /** 바로 아래 카드가 머리띠에 걸쳐 놓이는 화면이면 아래쪽을 늘린다 */
+  over?: boolean
   /** 있으면 제목 왼쪽에 뒤로 가기 버튼이 생긴다 */
   onBack?: () => void
   backLabel?: string
@@ -13,11 +15,9 @@ interface Props {
 }
 
 /** 화면 맨 위의 머리띠 */
-export function Hero({ title, dark, onBack, backLabel = '뒤로', sub, children }: Props) {
+export function Hero({ title, dark, over, onBack, backLabel = '뒤로', sub, children }: Props) {
   return (
-    <header className={dark ? 'hero hero--dark' : 'hero'}>
-      <div className="hero-ring" />
-      {!dark && !onBack && <div className="hero-ball" />}
+    <header className={`hero${dark ? ' hero--dark' : ''}${over ? ' hero--over' : ''}`}>
       <div className="hero-title">
         {onBack && (
           <button className="hero-back" aria-label={backLabel} onClick={onBack}>

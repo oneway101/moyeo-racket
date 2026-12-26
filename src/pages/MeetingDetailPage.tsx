@@ -1,12 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { MeetingTicket } from '../components/MeetingTicket'
 import { MemberName } from '../components/MemberName'
 import { Splash } from '../components/Splash'
 import { useClubs, displayName } from '../data/clubs'
 import { useMeetings } from '../data/meetings'
 import { GUEST_NAME_MAX } from '../data/roster'
-import { dateParts, formatKst, formatSpan, kstParts } from '../data/time'
-import { lateDefault, useVotes, type Row } from '../data/votes'
+import { lateDefault, needsWide, useVotes, type Row } from '../data/votes'
 
 const check = (
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -43,7 +43,22 @@ export function MeetingDetailPage() {
   const [lateDraft, setLateDraft] = useState('')
   const [guestOpen, setGuestOpen] = useState(false)
   const [guestDraft, setGuestDraft] = useState('')
+  // 참석을 누르면 도장이 찍힌다. 화면을 새로 열었을 때는 이미 찍혀 있는 모습으로 보인다
+  const [stamping, setStamping] = useState(false)
   const meeting = id ? getMeeting(id) : null
+  const attending = !!meeting && rosterOf(meeting).place.state === 'attend'
+
+  useEffect(() => {
+    if (!stamping) return
+    // 다 찍힌 뒤에는 움직임을 지운다. 대기가 되면 도장이 없으니 잠시 뒤에 그만 기다린다
+    const done = setTimeout(() => setStamping(false), attending ? 700 : 3000)
+    // 도장이 카드에 닿는 순간 짧게 떨린다. 아이폰은 진동을 지원하지 않는다
+    const touch = attending ? setTimeout(() => navigator.vibrate?.(25), 210) : undefined
+    return () => {
+      clearTimeout(done)
+      clearTimeout(touch)
+    }
+  }, [stamping, attending])
 
   if (loading) return <Splash />
   // 시작 전 모임은 회원에게 보이지 않는다. 운영진은 관리 화면의 "회원 화면으로 보기"로 미리 볼 수 있다
@@ -54,8 +69,6 @@ export function MeetingDetailPage() {
   const open = meeting.status === 'open'
   const isIn = place.state === 'attend' || place.state === 'wait'
   const isLate = mine?.choice === 'late'
-  const at = kstParts(meeting.at)
-  const closes = new Date(meeting.closesAt).getTime()
   const draft = lateDraft || lateDefault(meeting)
 
   // 게스트 안내는 모임에 따라 다르다
@@ -71,8 +84,7 @@ export function MeetingDetailPage() {
 
   return (
     <>
-      <header className={open || ready ? 'hero detail-hero' : 'hero hero--dark detail-hero'}>
-        <div className="hero-ring" />
+      <header className={open || ready ? 'hero hero--over detail-hero' : 'hero hero--dark hero--over detail-hero'}>
         <div className="detail-top">
           <button className="hero-back" aria-label="홈으로" onClick={() => navigate('/')}>
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -87,20 +99,9 @@ export function MeetingDetailPage() {
           <span className="phase">{phase}</span>
           <h1>{meeting.title}</h1>
         </div>
-        <span className="detail-when">
-          {at.month}월 {at.day}일 ({dateParts(at.date).wd}) {at.time}{meeting.place && ` · ${meeting.place}`}
-        </span>
-        <div className="tiles">
-          <div>
-            <strong>{roster.canceled ? '취소됨' : open ? `${formatSpan(closes - now)} 남음` : ready ? '시작 전' : '마감'}</strong>
-            <span>{roster.canceled ? `최소 ${meeting.minPeople}명 미달` : ready ? `${formatKst(meeting.opensAt)} 열림` : `${formatKst(meeting.closesAt)} 마감`}</span>
-          </div>
-          <div>
-            <strong>{meeting.capacity ? count : `${count}명`}</strong>
-            <span>참석 인원{roster.wait.length > 0 && ` · 대기 ${roster.wait.length}`}</span>
-          </div>
-        </div>
       </header>
+
+      <MeetingTicket meeting={meeting} roster={roster} now={now} mine stamping={stamping} />
 
       <div className="section detail">
         {roster.canceled && (
@@ -110,19 +111,13 @@ export function MeetingDetailPage() {
         {roster.canceledMe && (
           <div className="alert alert--warn">운영진이 취소 처리했어요. 변경은 운영진에게 요청해 주세요.</div>
         )}
-        {!open && !ready && !roster.canceled && !roster.canceledMe && (
-          <div className="alert alert--plain">투표가 마감되어 바꿀 수 없어요. 변경은 운영진에게 요청해 주세요.</div>
-        )}
-        {open && meeting.minPeople && (
-          <div className="alert alert--plain">최소 {meeting.minPeople}명 · 마감 때 이보다 적으면 모임이 자동으로 취소돼요.</div>
-        )}
-
         <div className="vote-buttons">
           <button
             className={`vote-btn vote-btn--attend${isIn ? ' vote-btn--on' : ''}${place.state === 'wait' ? ' vote-btn--wait' : ''}`}
             aria-pressed={isIn}
             disabled={!open}
             onClick={() => {
+              setStamping(!isIn)
               attend(meeting.id)
               setLateOpen(false)
             }}
@@ -135,6 +130,7 @@ export function MeetingDetailPage() {
             aria-pressed={place.state === 'no'}
             disabled={!open}
             onClick={() => {
+              setStamping(false)
               decline(meeting.id)
               setLateOpen(false)
             }}
@@ -143,12 +139,25 @@ export function MeetingDetailPage() {
           </button>
         </div>
         {open && place.state !== 'none' && (
-          <p className="hint center">같은 버튼을 한 번 더 누르면 투표가 취소돼요. 마감 전까지 언제든 바꿀 수 있어요.</p>
+          <p className="hint center">한 번 더 누르면 투표가 취소돼요</p>
+        )}
+        {!open && !ready && !roster.canceled && !roster.canceledMe && (
+          <p className="hint center">마감 후 변경은 운영진에게 요청해 주세요</p>
         )}
 
-        {open && isIn && !isLate && !lateOpen && (
-          <button className="link-btn" onClick={() => setLateOpen(true)}>{clock}늦게 도착하나요?</button>
-        )}
+        <div className="extras">
+          {open && isIn && !isLate && !lateOpen && (
+            <button className="extra-btn" onClick={() => setLateOpen(true)}>{clock}늦게 도착하나요?</button>
+          )}
+          {canAddGuest && !guestOpen && (
+            <button className="extra-btn" onClick={() => setGuestOpen(true)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" />
+              </svg>
+              게스트가 있나요?
+            </button>
+          )}
+        </div>
 
         {open && isIn && (isLate || lateOpen) && (
           <div className="late-box">
@@ -198,15 +207,6 @@ export function MeetingDetailPage() {
               </>
             )}
           </div>
-        )}
-
-        {canAddGuest && !guestOpen && (
-          <button className="link-btn" onClick={() => setGuestOpen(true)}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" />
-            </svg>
-            게스트가 있나요?
-          </button>
         )}
 
         {canAddGuest && guestOpen && (
@@ -268,7 +268,7 @@ export function MeetingDetailPage() {
           ) : (
             <ol className="attend-list">
               {roster.attend.map((r, i) => (
-                <li key={r.id} className={`attend-row${r.isMe ? ' attend-row--me' : ''}${r.guestOf ? ' attend-row--guest' : ''}`}>
+                <li key={r.id} className={`attend-row${r.isMe ? ' attend-row--me' : ''}${r.guestOf ? ' attend-row--guest' : ''}${needsWide(r) ? ' attend-row--wide' : ''}`}>
                   <span className="attend-no">{r.guestOf ? '게' : i + 1}</span>
                   <span className="attend-name">
                     <MemberName name={r.name} nick={r.nick} />

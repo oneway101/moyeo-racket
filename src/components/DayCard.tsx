@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import type { Meeting } from '../data/meetings'
 import { attendLine, myStatusOf } from '../data/status'
 import type { Roster } from '../data/votes'
-import { addDate, dateParts, formatKstDay, kstParts, todayKst } from '../data/time'
+import { addDate, dateParts, formatKstDay, kstParts, toneOf, todayKst } from '../data/time'
 import { AttendStamp } from './AttendStamp'
 import { TimeLeft } from './TimeLeft'
 
@@ -66,7 +66,7 @@ export function DayCard({ date, meetings, rosterOf, now }: Props) {
   const { day, wd } = dateParts(date)
   const today = todayKst(now)
   const tag = date === today ? '오늘' : date === addDate(today, 1) ? '내일' : null
-  const tone = wd === '토' ? 'sat' : wd === '일' ? 'sun' : null
+  const tone = toneOf(wd)
   const cardClass = tone ? `day-card day-card--${tone}` : 'day-card'
   const many = meetings.length > 1
 

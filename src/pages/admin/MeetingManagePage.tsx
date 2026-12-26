@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Confirm } from '../../components/Confirm'
+import { MeetingTicket } from '../../components/MeetingTicket'
 import { MemberName } from '../../components/MemberName'
 import { Sheet } from '../../components/Sheet'
 import { Splash } from '../../components/Splash'
 import { useToast } from '../../components/useToast'
 import { displayName } from '../../data/clubs'
 import { useMeetings } from '../../data/meetings'
-import { dateParts, formatKst, formatSpan, kstParts } from '../../data/time'
-import { useVotes, type Row } from '../../data/votes'
+import { formatKst, kstParts } from '../../data/time'
+import { needsWide, useVotes, type Row } from '../../data/votes'
 
 type Kind = 'attend' | 'wait' | 'maybe' | 'no'
 interface Picked {
@@ -19,12 +20,6 @@ interface Picked {
 }
 
 const PHASE = { open: '진행 중', ready: '시작 전', closed: '마감' } as const
-const chevron = (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--color-neutral-600)" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="m9 18 6-6-6-6" />
-  </svg>
-)
-
 function formatStamp(iso: string): string {
   const p = kstParts(iso)
   return `${p.month}/${p.day} ${p.time}`
@@ -50,12 +45,7 @@ export function MeetingManagePage() {
   const template = meeting.templateId ? getTemplate(meeting.templateId) : null
   const { status } = meeting
   const closed = status === 'closed'
-  const at = kstParts(meeting.at)
   const count = meeting.capacity ? `${roster.attendCount}/${meeting.capacity}명` : `${roster.attendCount}명`
-  const deadline =
-    status === 'open' ? `마감 ${formatSpan(new Date(meeting.closesAt).getTime() - now)} 남음 · ${formatKst(meeting.closesAt)}`
-    : status === 'ready' ? `${formatKst(meeting.opensAt)} 열림`
-    : `${formatKst(meeting.closesAt)} 마감`
   const waitingGuests = roster.wait.filter((r) => r.guestOf).length
 
   // 참석은 회원만 순번을 매기고 게스트는 "게"로 표시한다
@@ -83,8 +73,7 @@ export function MeetingManagePage() {
 
   return (
     <>
-      <header className="hero hero--dark detail-hero">
-        <div className="hero-ring" />
+      <header className="hero hero--dark hero--over detail-hero">
         <div className="detail-top">
           <button className="hero-back" aria-label="모임 관리로 돌아가기" onClick={() => navigate('/admin/meetings')}>
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -104,11 +93,9 @@ export function MeetingManagePage() {
           </span>
           <h1>{meeting.title}</h1>
         </div>
-        <span className="detail-when">
-          {at.month}월 {at.day}일 ({dateParts(at.date).wd}) {at.time}{meeting.place && ` · ${meeting.place}`}
-        </span>
-        <span className="manage-deadline">{deadline}</span>
       </header>
+
+      <MeetingTicket meeting={meeting} roster={roster} now={now} />
 
       {toast && <div role="status" className="alert alert--ok toast">{toast}</div>}
 
@@ -158,9 +145,10 @@ export function MeetingManagePage() {
                   </div>
                   {sec.rows.length === 0 && <span className="fold-none">없음</span>}
                   {sec.rows.map(({ row, no, mark }) => {
+                    const wide = needsWide(row) ? 'manage-row manage-row--wide' : 'manage-row'
                     const body = (
                       <>
-                        <span className={row.guestOf ? 'manage-no manage-no--guest' : mark ? 'manage-no' : 'manage-no manage-no--blank'}>{mark}</span>
+                        {mark && <span className={row.guestOf ? 'manage-no manage-no--guest' : 'manage-no'}>{mark}</span>}
                         <span className="manage-name">
                           <MemberName name={row.name} nick={row.nick} />
                           {row.guestOf && <span className="nick"> ({row.guestOf} 게스트)</span>}
@@ -171,11 +159,10 @@ export function MeetingManagePage() {
                     )
                     // 미정은 아직 투표하지 않은 회원이라 취소할 투표가 없다
                     return sec.kind === 'maybe' ? (
-                      <div key={row.id} className="manage-row">{body}</div>
+                      <div key={row.id} className={wide}>{body}</div>
                     ) : (
-                      <button key={row.id} className="manage-row manage-row--tap" onClick={() => setPicked({ row, kind: sec.kind, no })}>
+                      <button key={row.id} className={`${wide} manage-row--tap`} onClick={() => setPicked({ row, kind: sec.kind, no })}>
                         {body}
-                        {chevron}
                       </button>
                     )
                   })}
@@ -193,7 +180,7 @@ export function MeetingManagePage() {
                 <span>{roster.canceledAfter.length}명</span>
               </div>
               {roster.canceledAfter.map((c) => (
-                <div key={`${c.id}-${c.at}`} className="manage-row">
+                <div key={`${c.id}-${c.at}`} className="manage-row manage-row--wide">
                   <span className="manage-name">
                     <MemberName name={c.name} nick={c.nick} />
                     {c.guestOf && <span className="nick"> ({c.guestOf} 게스트)</span>}
