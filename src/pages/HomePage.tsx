@@ -129,7 +129,7 @@ export function HomePage() {
   return (
     <>
       <StampInk />
-      <header className="hero">
+      <header className="hero hero--home">
         <h1>
           <button className="club-switch" aria-haspopup="dialog" aria-label={`${current.name}, 클럽 바꾸기`} onClick={() => setSheetOpen(true)}>
             <span>{current.name}</span>
