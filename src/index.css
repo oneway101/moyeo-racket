@@ -550,7 +550,7 @@ a.btn { text-decoration: none; }
 .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px 3px; }
 .wd-sat { color: #2563c9; }
 .wd-sun { color: #c43127; }
-/* 색과 표시는 날짜 쪽에만 넣고, 아래 인원 쪽은 칠하지 않는다 */
+/* 고른 날만 칸 전체를 칠한다. 참석 표시는 날짜 쪽에만 넣는다 */
 .month-day {
   position: relative; height: 64px; padding: 4px 0 0; border: none; border-radius: 10px; background: transparent; color: var(--color-text); cursor: pointer;
   display: flex; flex-direction: column; align-items: center;
@@ -563,12 +563,8 @@ a.btn { text-decoration: none; }
 .month-day--attend strong {
   background: center / 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'%3E%3CclipPath id='c'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3C/clipPath%3E%3Ccircle cx='36' cy='36' r='35' fill='%23cbe034'/%3E%3Cg clip-path='url(%23c)' fill='none' stroke='%23fff' stroke-width='5.5'%3E%3Cpath transform='rotate(-59 36 36)' d='M2 2Q36 28 70 2M2 70Q36 44 70 70'/%3E%3C/g%3E%3C/svg%3E");
 }
-.month-day--needs::after {
-  content: ''; position: absolute; top: -3px; right: -2px; width: 9px; height: 9px;
-  border-radius: 999px; background: #e0393e; box-shadow: 0 0 0 1.5px #fff;
-}
-.month-day--today { box-shadow: inset 0 0 0 1.5px var(--color-neutral-500); }
-.month-day--on { box-shadow: inset 0 0 0 2.5px var(--color-text); }
+.month-day--on { background: var(--color-accent-600); color: #fff; }
+.month-day--on.month-day--attend strong { color: var(--color-text); }
 
 .month-group { display: flex; flex-direction: column; gap: 12px; }
 .month-group h2 { margin-bottom: -2px; font-size: 24px; line-height: 1.3; }

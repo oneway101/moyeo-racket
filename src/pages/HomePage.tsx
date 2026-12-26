@@ -93,14 +93,11 @@ export function HomePage() {
 
   const monthDay = (date: string) => {
     const list = on(date)
-    const needed = has(date, 'needs')
     const attending = has(date, 'attend')
     const classes = [
       'month-day',
       date < today && 'month-day--past',
       date >= today && attending && 'month-day--attend',
-      needed && 'month-day--needs',
-      date === today && 'month-day--today',
       date === sel && 'month-day--on',
     ]
     const label = [
@@ -109,7 +106,7 @@ export function HomePage() {
       list.length === 1 && `참석 ${rosterOf(list[0]).attendCount}명`,
       list.length > 1 && `모임 ${list.length}개`,
       attending && '내가 참석',
-      needed && '투표 필요',
+      has(date, 'needs') && '투표 필요',
     ]
     return (
       <button
