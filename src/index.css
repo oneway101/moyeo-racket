@@ -763,6 +763,74 @@ a.btn { text-decoration: none; }
 .name-chip { padding: 6px 12px; border-radius: 10px; background: var(--color-neutral-200); color: var(--color-neutral-900); font-size: 16px; }
 .name-chip--me { background: var(--color-accent-2-200); color: var(--color-accent-2-900); font-weight: 700; }
 
+/* 공지와 안내 */
+.notes { border: 1.5px solid var(--color-neutral-300); border-radius: 14px; background: #fff; overflow: hidden; }
+.notes--notice { border-color: var(--color-accent-2-500); }
+.notes-notice { padding: 12px 14px 13px; background: var(--color-accent-2-100); }
+.notes-head { display: flex; align-items: center; gap: 7px; color: var(--color-accent-2-800); }
+.notes-head svg { flex: none; }
+.notes-head h2, .notes-guide h2 { flex: none; font-size: 16px; }
+.notes-head span { flex: 1; min-width: 0; text-align: right; font-size: 14px; color: var(--color-neutral-700); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notes-notice p { margin-top: 5px; font-size: 17px; line-height: 1.45; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
+.notes-guide { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; font-size: 16px; }
+.notes--notice .notes-guide { border-top: 1.5px solid var(--color-accent-2-500); }
+.notes-guide p { display: flex; gap: 12px; word-break: keep-all; overflow-wrap: anywhere; }
+.notes-guide p span { min-width: 0; }
+.notes-guide p span:first-child:not(:last-child) { flex: none; min-width: 50px; color: var(--color-neutral-700); }
+.notes-edit {
+  width: 100%; min-height: 46px; border: none; border-top: 1.5px dashed var(--color-neutral-300); background: transparent;
+  color: var(--color-accent-700); font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.notes-edit:hover { background: var(--color-accent-100); }
+.notes-edit:focus-visible { outline-offset: -3px; }
+.notes-field textarea {
+  width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--color-neutral-400); resize: vertical;
+  background: #fff; color: var(--color-text); font: inherit; font-size: 17px; line-height: 1.45;
+}
+.field > .hint { font-size: 15px; font-weight: 400; }
+
+/* 댓글 */
+.talk-peek {
+  width: 100%; display: flex; align-items: center; gap: 11px; min-height: 62px; padding: 9px 12px 9px 14px;
+  border: none; border-radius: 14px; background: #fff; box-shadow: var(--shadow-sm); color: var(--color-accent-700); text-align: left; cursor: pointer;
+}
+.talk-peek:hover { background: var(--color-accent-100); }
+.talk-peek svg { flex: none; }
+.talk-peek > span { flex: 1; min-width: 0; display: flex; flex-direction: column; color: var(--color-text); }
+.talk-peek strong { font-size: 16px; }
+.talk-peek > span > span { font-size: 15px; color: var(--color-neutral-700); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.talk-head { display: flex; align-items: baseline; justify-content: space-between; }
+.talk-head span { font-size: 16px; font-weight: 700; color: var(--color-neutral-800); }
+.talk-empty { padding: 20px 0; text-align: center; font-size: 16px; color: var(--color-neutral-700); }
+/* 댓글만 따로 움직여서 쓰는 칸이 늘 보인다 */
+.talk { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 15px; max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; }
+.talk li { display: flex; gap: 10px; }
+.talk li > div { flex: 1; min-width: 0; }
+.talk-avatar {
+  flex: none; width: 36px; height: 36px; border-radius: 999px; background: var(--color-accent-200); color: var(--color-accent-800);
+  display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700;
+}
+.talk-avatar--me { background: var(--color-accent-2-400); color: var(--color-accent-2-900); }
+.talk-by { display: flex; align-items: center; gap: 6px; }
+.talk-by strong { min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.talk-by .badge { padding: 0 6px; border-radius: 5px; font-size: 13px; }
+.talk-by small { flex: none; margin-left: auto; font-size: 13px; color: var(--color-neutral-700); }
+.talk p { font-size: 16px; line-height: 1.45; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
+.talk li button {
+  min-height: 32px; margin-left: -6px; padding: 0 6px; border: none; border-radius: 8px; background: transparent;
+  color: var(--color-neutral-700); font-size: 14px; text-decoration: underline; cursor: pointer;
+}
+.talk-form { display: flex; gap: 8px; }
+.talk-form input {
+  flex: 1; min-width: 0; height: 50px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--color-neutral-400);
+  background: #fff; color: var(--color-text); font-size: 17px;
+}
+.talk-form button {
+  flex: none; width: 50px; height: 50px; border: none; border-radius: 12px; background: var(--color-accent-600); color: #fff; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+.talk-form button:disabled { background: var(--color-neutral-300); color: var(--color-neutral-700); cursor: not-allowed; }
+
 /* 게스트 */
 .box-title { font-size: 17px; }
 .late-box .guest-input { width: 100%; }

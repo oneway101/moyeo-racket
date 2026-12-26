@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Comments } from '../components/Comments'
+import { MeetingNotes } from '../components/MeetingNotes'
 import { MeetingTicket } from '../components/MeetingTicket'
 import { MemberName } from '../components/MemberName'
 import { Splash } from '../components/Splash'
@@ -111,6 +113,7 @@ export function MeetingDetailPage() {
         {roster.canceledMe && (
           <div className="alert alert--warn">운영진이 취소 처리했어요. 변경은 운영진에게 요청해 주세요.</div>
         )}
+        <MeetingNotes meeting={meeting} now={now} />
         <div className="vote-buttons">
           <button
             className={`vote-btn vote-btn--attend${isIn ? ' vote-btn--on' : ''}${place.state === 'wait' ? ' vote-btn--wait' : ''}`}
@@ -257,6 +260,8 @@ export function MeetingDetailPage() {
             {open && !isIn && <span>내가 참석하지 않아도 게스트는 명단에 남아요. 함께 빠지려면 게스트도 취소해 주세요.</span>}
           </div>
         )}
+
+        <Comments meetingId={meeting.id} now={now} />
 
         <section className="card roster" aria-label="명단">
           <div className="roster-head">

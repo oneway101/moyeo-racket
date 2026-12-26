@@ -43,6 +43,13 @@ export interface Meeting extends MeetingInput {
   templateId?: string
   /** 정기 모임의 몇 월 며칠 회차인지 */
   occurrence?: string
+  /** 운영진이 쓴 공지. 없으면 빈 글자 */
+  notice?: string
+  noticeAt?: string
+  /** 공지를 쓴 사람의 id */
+  noticeBy?: string
+  /** 준비물이나 주차 같은 안내. 정기 모임이면 다음 회차가 이어받는다 */
+  guide?: string
 }
 
 /** 정기 모임 설정. 회차마다 투표 시작 시각이 되면 이 설정으로 모임이 만들어진다 */
@@ -127,6 +134,7 @@ function toMeeting(r: any, now: number): Meeting {
     openRule: asRule<OpenRule>(r.open_rule), opensAt: r.opens_at, closeRule: asRule<CloseRule>(r.close_rule), closesAt: r.closes_at,
     guestAllowed: r.guest_allowed, guestInCapacity: r.guest_in_capacity,
     templateId: r.template_id ?? undefined, occurrence: r.occurrence ?? undefined,
+    notice: r.notice ?? '', noticeAt: r.notice_at ?? undefined, noticeBy: r.notice_by ?? undefined, guide: r.guide ?? '',
   }
   return { ...m, status: statusOf(m, now) }
 }
