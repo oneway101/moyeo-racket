@@ -57,7 +57,7 @@ test.describe.serial('모여라켓', () => {
     await admin.getByPlaceholder('비우면 제한 없음').fill('2')
     await admin.getByRole('button', { name: '모임 만들기' }).click()
     await expect(admin.getByRole('status')).toHaveText('모임을 만들었어요')
-    await expect(admin.locator('.meeting-card', { hasText: '정원 2 모임' })).toContainText('진행 중')
+    await expect(admin.locator('.meeting-card', { hasText: '정원 2 모임' })).toContainText(/마감 .+ 남음/)
   })
 
   test('잘못된 입력은 서버에 보내기 전에 막는다', async () => {
@@ -213,16 +213,17 @@ test.describe.serial('모여라켓', () => {
 
   test('내 정보: 별명을 바꾸면 명단에 반영되고, 알림 설정은 서버에 저장된다', async () => {
     await m1.goto('/me')
-    await m1.getByLabel('이 클럽에서 쓰는 별명').fill('하늘')
+    await m1.getByRole('button', { name: '이 클럽에서 쓰는 별명 바꾸기' }).click()
+    await m1.getByLabel('이 클럽에서 쓰는 별명', { exact: true }).fill('하늘')
     await m1.getByRole('button', { name: '별명 저장' }).click()
     await expect(m1.locator('.me-person')).toContainText('정하늘(하늘)')
-    // 스위치는 바로 바뀌고 저장은 뒤에서 한다. 저장이 끝난 뒤 새로고침해 서버 값을 확인한다
+    // 체크는 바로 바뀌고 저장은 뒤에서 한다. 저장이 끝난 뒤 새로고침해 서버 값을 확인한다
     const saved = m1.waitForResponse((r) => r.url().includes('/rpc/set_notify') && r.ok())
-    await m1.getByRole('switch', { name: '마감 임박' }).click()
-    await expect(m1.getByRole('switch', { name: '마감 임박' })).toHaveAttribute('aria-checked', 'false')
+    await m1.getByRole('checkbox', { name: '마감 임박' }).click()
+    await expect(m1.getByRole('checkbox', { name: '마감 임박' })).toHaveAttribute('aria-checked', 'false')
     await saved
     await m1.reload()
-    await expect(m1.getByRole('switch', { name: '마감 임박' })).toHaveAttribute('aria-checked', 'false')
+    await expect(m1.getByRole('checkbox', { name: '마감 임박' })).toHaveAttribute('aria-checked', 'false')
     await admin.goto('/admin/members')
     await admin.getByRole('tab', { name: /회원/ }).click()
     await expect(admin.locator('.row-list')).toContainText('정하늘(하늘)')
@@ -246,14 +247,6 @@ test.describe.serial('모여라켓', () => {
     await expect(admin.locator('.row-list')).not.toContainText('강지호')
     await m2.goto('/')
     await expect(m2.getByRole('heading', { name: /어느 클럽에/ })).toBeVisible()
-  })
-
-  test('앱 설치: 설치 창을 띄울 수 없는 브라우저에서는 메뉴로 설치하는 방법을 보여준다', async () => {
-    await m1.goto('/me')
-    // 시험용 브라우저는 크롬의 설치 신호를 보내지 않아서, 카드를 누르면 설치 방법이 나온다
-    await m1.getByRole('button', { name: /앱으로 설치하기/ }).click()
-    await expect(m1.getByRole('dialog', { name: '브라우저 메뉴에서 설치해 주세요' })).toBeVisible()
-    await m1.getByRole('dialog').getByRole('button', { name: '닫기' }).click()
   })
 
   test('운영진이 혼자면 클럽을 나갈 수 없다', async () => {

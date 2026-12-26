@@ -105,6 +105,11 @@ export function daysInMonth(date: string): number {
 
 export const WEEKDAYS_MON = ['월', '화', '수', '목', '금', '토', '일']
 
+/** 주말이면 칠할 색. 토요일은 파랑, 일요일은 빨강 */
+export function toneOf(wd: string): 'sat' | 'sun' | null {
+  return wd === '토' ? 'sat' : wd === '일' ? 'sun' : null
+}
+
 /** 날짜 문자열을 숫자로 나눈다 */
 export function dateParts(date: string): { year: number; month: number; day: number; wd: string } {
   const [year, month, day] = date.split('-').map(Number)

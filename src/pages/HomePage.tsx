@@ -129,10 +129,7 @@ export function HomePage() {
   return (
     <>
       <StampInk />
-      <header className="hero home-hero">
-        <svg className="hero-court" viewBox="0 -84 390 256" fill="none" stroke="#fff" strokeOpacity=".2" strokeWidth="3" aria-hidden="true">
-          <path d="M250 -90V180M364 -90V180M250 84H400M307 84V180" />
-        </svg>
+      <header className="hero">
         <h1>
           <button className="club-switch" aria-haspopup="dialog" aria-label={`${current.name}, 클럽 바꾸기`} onClick={() => setSheetOpen(true)}>
             <span>{current.name}</span>

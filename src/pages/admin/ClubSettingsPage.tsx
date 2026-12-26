@@ -27,7 +27,7 @@ export function ClubSettingsPage() {
 
   return (
     <>
-      <Hero title="클럽 설정" onBack={() => navigate('/admin')} backLabel="관리로 돌아가기" sub={current.name} />
+      <Hero title="클럽 설정" dark onBack={() => navigate('/admin')} backLabel="관리로 돌아가기" sub={current.name} />
 
       {toast && <div role="status" className="alert alert--ok toast">{toast}</div>}
 
