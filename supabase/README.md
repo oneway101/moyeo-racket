@@ -8,10 +8,12 @@
   - `0003_recurring.sql`: 정기 모임과 1분마다 도는 예약 작업
   - `0004_push.sql`: 알림. 알림 받을 기기, 보낼 알림 모으기(투표 시작, 마감 임박, 대기자 승급, 모임 전날, 모임 취소)
   - `0006_meeting_moved.sql`: 투표가 열린 모임의 일시를 바꾸면 회원에게 알리기
+  - `0007_notes_comments.sql`: 모임의 공지와 댓글
 - `functions/send-push/`: 모은 알림을 휴대폰으로 보내는 함수. 1분마다 도는 예약 작업이 보낼 알림이 있을 때 부른다.
   비밀 키(VAPID_PRIVATE_KEY)와 확인용 비밀 값(DISPATCH_SECRET)은 Supabase 비밀 저장소에만 있고, 확인용 비밀 값은 데이터베이스 vault에도 같은 값이 있다.
 - `tests/push_test.sql`: 알림이 언제 누구에게 쌓이는지 시험한다.
 - `tests/moved_test.sql`: 모임 일시를 바꿀 때 투표가 남는지, 누구에게 알림이 쌓이는지 시험한다.
+- `tests/notes_test.sql`: 공지와 댓글을 누가 쓰고 지울 수 있는지 시험한다.
 - `tests/rules_test.sql`: 가짜 사용자 넷으로 규칙을 시험하고 끝에 모두 되돌립니다. 결과는 오류 메시지의 `RESULT`에 나옵니다.
 
 순번과 대기, 게스트 자리 계산은 화면의 `src/data/roster.ts`와 같은 규칙을 따릅니다.
