@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Comments } from '../components/Comments'
+import { MeetingNotice } from '../components/MeetingNotice'
 import { MeetingTicket } from '../components/MeetingTicket'
 import { MemberName } from '../components/MemberName'
 import { ShareButton } from '../components/ShareButton'
@@ -115,6 +117,7 @@ export function MeetingDetailPage() {
         {roster.canceledMe && (
           <div className="alert alert--warn">운영진이 취소 처리했어요. 변경은 운영진에게 요청해 주세요.</div>
         )}
+        <MeetingNotice meeting={meeting} now={now} />
         <div className="vote-buttons">
           <button
             className={`vote-btn vote-btn--attend${isIn ? ' vote-btn--on' : ''}${place.state === 'wait' ? ' vote-btn--wait' : ''}`}
@@ -298,6 +301,8 @@ export function MeetingDetailPage() {
             </div>
           </div>
         </section>
+
+        <Comments meetingId={meeting.id} now={now} />
       </div>
     </>
   )
