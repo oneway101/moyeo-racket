@@ -566,8 +566,8 @@ a.btn { text-decoration: none; }
   color: var(--color-text);
   background: center / 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'%3E%3CclipPath id='c'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3C/clipPath%3E%3Ccircle cx='36' cy='36' r='35' fill='%23cbe034'/%3E%3Cg clip-path='url(%23c)' fill='none' stroke='%23fff' stroke-width='5.5'%3E%3Cpath transform='rotate(-59 36 36)' d='M2 2Q36 28 70 2M2 70Q36 44 70 70'/%3E%3C/g%3E%3C/svg%3E");
 }
-/* 지난 날의 공은 회색이 살짝 섞인 연두색으로 보인다. 흰 줄과 숫자 색은 거의 그대로다 */
-.month-day--past.month-day--attend strong { filter: saturate(0.55) brightness(0.96); }
+/* 지난 날의 공은 회색이 살짝 섞인 밝은 연두색으로 둔다 */
+.month-day--past.month-day--attend strong { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'%3E%3CclipPath id='c'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3C/clipPath%3E%3Ccircle cx='36' cy='36' r='35' fill='%23d2dc93'/%3E%3Cg clip-path='url(%23c)' fill='none' stroke='%23fff' stroke-width='5.5'%3E%3Cpath transform='rotate(-59 36 36)' d='M2 2Q36 28 70 2M2 70Q36 44 70 70'/%3E%3C/g%3E%3C/svg%3E"); }
 /* 투표할 모임이 남은 날은 인원 글자에 형광펜을 긋는다. 고른 날의 진초록 칸에서도 글자는 진하게 쓴다 */
 .month-day--needs .month-count {
   padding: 0 5px; color: var(--color-text);
