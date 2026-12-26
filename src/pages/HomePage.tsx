@@ -22,7 +22,7 @@ const chevron = (d: string, size = 22) => (
   </svg>
 )
 const personIcon = (
-  <svg width="13" height="13" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+  <svg width="12" height="12" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
     <circle cx="7" cy="4" r="3" /><path d="M1.2 13c0-3.2 2.5-5 5.8-5s5.8 1.8 5.8 5z" />
   </svg>
 )
