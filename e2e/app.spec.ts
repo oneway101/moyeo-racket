@@ -18,13 +18,10 @@ test.describe.serial('모여라켓', () => {
     m2 = await openAs(browser, 'member2', baseURL!)
   })
 
-  /** 홈에서 그 모임을 찾아 연다. 오늘 날짜에 없으면 "투표 필요" 바로가기로 간다 */
+  /** 홈의 목록에서 그 모임을 찾아 연다 */
   async function openMeeting(p: Page, title: string) {
     await p.goto('/')
-    await p.locator('.vote-card, .need-banner').first().waitFor()
-    if ((await p.locator('.vote-card', { hasText: title }).count()) === 0) {
-      await p.locator('.need-banner', { hasText: title }).click()
-    }
+    await p.getByRole('tab', { name: '목록' }).click()
     await p.locator('.vote-card', { hasText: title }).click()
     await expect(p.locator('.roster')).toBeVisible()
   }

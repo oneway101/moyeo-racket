@@ -1,30 +1,29 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { StampInk } from '../components/AttendStamp'
 import { ClubList } from '../components/ClubList'
-import { MeetingCard } from '../components/MeetingCard'
+import { DayCard } from '../components/DayCard'
 import { Sheet } from '../components/Sheet'
+import { TimeLeft } from '../components/TimeLeft'
 import { usePersisted } from '../components/usePersisted'
 import { useAuth } from '../data/auth'
 import { useClubs } from '../data/clubs'
 import { useMeetings, type Meeting } from '../data/meetings'
 import { useVotes } from '../data/votes'
-import { DOT_ORDER, myStatusOf, type StatusKind } from '../data/status'
-import {
-  WEEKDAYS_MON, addDate, addMonths, dateParts, daysInMonth, formatSpan, kstParts, mondayOf, todayKst, weekdayMon,
-} from '../data/time'
+import { myStatusOf } from '../data/status'
+import { WEEKDAYS_MON, addDate, addMonths, dateParts, daysInMonth, kstParts, todayKst, weekdayMon } from '../data/time'
 
-type View = 'day' | 'week' | 'month'
-const VIEWS: { view: View; label: string }[] = [
-  { view: 'day', label: '일간' }, { view: 'week', label: '주간' }, { view: 'month', label: '월간' },
-]
-const LEGEND: { kind: StatusKind; label: string }[] = [
-  { kind: 'needs', label: '투표 필요' }, { kind: 'attend', label: '참석·늦참' }, { kind: 'wait', label: '대기' },
-  { kind: 'soft', label: '불참' }, { kind: 'closed', label: '마감' },
-]
+type View = 'month' | 'list'
+const VIEWS: { view: View; label: string }[] = [{ view: 'month', label: '달력' }, { view: 'list', label: '목록' }]
 
-const chevron = (d: string) => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+const chevron = (d: string, size = 22) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={d} />
+  </svg>
+)
+const personIcon = (
+  <svg width="12" height="12" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+    <circle cx="7" cy="4" r="3" /><path d="M1.2 13c0-3.2 2.5-5 5.8-5s5.8 1.8 5.8 5z" />
   </svg>
 )
 const time = (iso: string) => new Date(iso).getTime()
@@ -32,73 +31,115 @@ const dayLabel = (date: string) => {
   const p = dateParts(date)
   return `${p.month}월 ${p.day}일 (${p.wd})`
 }
+/** 날짜를 순서는 그대로 두고 달별로 묶는다 */
+const groupByMonth = (dates: string[]): [string, string[]][] => {
+  const groups = new Map<string, string[]>()
+  for (const d of dates) groups.set(d.slice(0, 7), [...(groups.get(d.slice(0, 7)) ?? []), d])
+  return [...groups]
+}
 
-/** 홈. 일간, 주간, 월간 달력으로 모임과 내 상태를 보여준다 */
+/** 홈. 한 달 달력이나 날짜 순 목록으로 모임과 내 상태를 보여준다 */
 export function HomePage() {
   const { account } = useAuth()
   const { current, myClubs, switchClub } = useClubs()
-  const { meetings, now } = useMeetings()
+  const { loading, meetings, now } = useMeetings()
   const { rosterOf } = useVotes()
   const navigate = useNavigate()
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [pastOpen, setPastOpen] = useState(false)
   const today = todayKst(now)
-  const [view, setView] = usePersisted<View>('moyeo.home.view', 'day')
+  const [savedView, setView] = usePersisted<View>('moyeo.home.view', 'month')
   const [sel, setSel] = usePersisted<string>('moyeo.home.date', today)
+  // 예전에 있던 일간, 주간을 기억하고 있으면 달력으로 연다
+  const view: View = savedView === 'list' ? 'list' : 'month'
 
   if (!current) return null
 
-  // 시작 전 모임은 회원 홈에 보이지 않는다. 모임 날짜(한국 시간)별로 묶는다
+  // 시작 전 모임은 회원 홈에 보이지 않는다. 모임 날짜(한국 시간)별로 시각 순서로 묶는다
   const byDate = new Map<string, Meeting[]>()
-  for (const m of meetings) {
+  for (const m of [...meetings].sort((a, b) => time(a.at) - time(b.at))) {
     if (m.status === 'ready') continue
     // 참석자가 한 명도 없이 마감된 모임은 홈에 나오지 않는다
     if (m.status === 'closed' && rosterOf(m).attend.length === 0) continue
     const date = kstParts(m.at).date
     byDate.set(date, [...(byDate.get(date) ?? []), m])
   }
-  // 같은 날의 모임은 마감이 가까운 순. 마감된 모임은 그 뒤에 온다
-  const on = (date: string) =>
-    [...(byDate.get(date) ?? [])].sort(
-      (a, b) => Number(a.status === 'closed') - Number(b.status === 'closed') || time(a.closesAt) - time(b.closesAt),
-    )
-  const dotOf = (date: string): StatusKind | null => {
-    const kinds = on(date).map((m) => myStatusOf(m, rosterOf(m)).kind)
-    return DOT_ORDER.find((k) => kinds.includes(k)) ?? null
-  }
+  const on = (date: string) => byDate.get(date) ?? []
+  const has = (date: string, kind: 'needs' | 'attend') => on(date).some((m) => myStatusOf(m, rosterOf(m)).kind === kind)
 
-  const weekStart = mondayOf(sel)
-  const week = Array.from({ length: 7 }, (_, i) => addDate(weekStart, i))
-  const sp = dateParts(sel)
-  const monthFirst = `${sel.slice(0, 8)}01`
-
-  // 지금 화면에 보이는 날짜 범위
-  const inRange = (date: string) =>
-    view === 'day' ? date === sel : view === 'week' ? week.includes(date) : date.slice(0, 7) === sel.slice(0, 7)
-
-  // 진행 중인데 아직 투표하지 않은 모임이 보고 있는 날짜 밖에 있으면 바로가기를 띄운다
-  const banner = meetings
-    .filter((m) => m.status === 'open' && myStatusOf(m, rosterOf(m)).kind === 'needs' && !inRange(kstParts(m.at).date))
+  // 아직 투표하지 않은 모임이 고른 날짜 말고 다른 날에 있으면 한 줄로 알린다. 마감이 가까운 순
+  const needs = meetings
+    .filter((m) => kstParts(m.at).date !== sel && myStatusOf(m, rosterOf(m)).kind === 'needs')
     .sort((a, b) => time(a.closesAt) - time(b.closesAt))
 
-  const move = (dir: 1 | -1) => setSel(view === 'month' ? addMonths(sel, dir) : addDate(sel, dir * 7))
-  const navLabel =
-    view === 'day' ? dayLabel(sel)
-    : view === 'week' ? `${dateParts(week[0]).month}/${dateParts(week[0]).day} ~ ${dateParts(week[6]).month}/${dateParts(week[6]).day}`
-    : `${sp.year}년 ${sp.month}월`
-  const dayList = on(sel)
+  const { year, month } = dateParts(sel)
+  const monthFirst = `${sel.slice(0, 8)}01`
+  const dates = [...byDate.keys()]
+  const upcoming = dates.filter((d) => d >= today)
+  const past = dates.filter((d) => d < today).reverse()
+
+  const dayCard = (date: string) => <DayCard key={date} date={date} meetings={on(date)} rosterOf={rosterOf} now={now} />
+  const monthGroups = (list: string[]) =>
+    groupByMonth(list).map(([ym, days]) => {
+      const p = dateParts(`${ym}-01`)
+      // 지난해 모임은 어느 해인지 함께 적는다
+      return (
+        <section key={ym} className="month-group">
+          <h2>{p.year < dateParts(today).year ? `${p.year}년 ${p.month}월` : `${p.month}월`}</h2>
+          {days.map(dayCard)}
+        </section>
+      )
+    })
+
+  const monthDay = (date: string) => {
+    const list = on(date)
+    const attending = has(date, 'attend')
+    // 하나라도 투표할 모임이 남아 있으면 투표할 날로 본다
+    const needed = has(date, 'needs')
+    const classes = [
+      'month-day',
+      date < today && 'month-day--past',
+      date >= today && attending && 'month-day--attend',
+      needed && 'month-day--needs',
+      date === sel && 'month-day--on',
+    ]
+    const label = [
+      dayLabel(date),
+      date === today && '오늘',
+      list.length === 1 && `참석 ${rosterOf(list[0]).attendCount}명`,
+      list.length > 1 && `모임 ${list.length}개`,
+      attending && '내가 참석',
+      needed && '투표 필요',
+    ]
+    return (
+      <button
+        key={date}
+        className={classes.filter(Boolean).join(' ')}
+        aria-pressed={date === sel}
+        aria-label={label.filter(Boolean).join(', ')}
+        onClick={() => setSel(date)}
+      >
+        <strong>{dateParts(date).day}</strong>
+        {list.length === 1 && <span className="month-count">{personIcon}{rosterOf(list[0]).attendCount}</span>}
+        {list.length > 1 && <span className="month-count month-count--many">모임 {list.length}</span>}
+      </button>
+    )
+  }
 
   return (
     <>
-      <header className="hero">
-        <div className="hero-ring" />
-        <div className="hero-ball" />
+      <StampInk />
+      <header className="hero home-hero">
+        <svg className="hero-court" viewBox="0 -84 390 256" fill="none" stroke="#fff" strokeOpacity=".2" strokeWidth="3" aria-hidden="true">
+          <path d="M250 -90V180M364 -90V180M250 84H400M307 84V180" />
+        </svg>
         <h1>
           <button className="club-switch" aria-haspopup="dialog" aria-label={`${current.name}, 클럽 바꾸기`} onClick={() => setSheetOpen(true)}>
             <span>{current.name}</span>
             {chevron('m6 9 6 6 6-6')}
           </button>
         </h1>
-        <div className="tabs tabs--dark" role="tablist" aria-label="달력 보기">
+        <div className="tabs" role="tablist" aria-label="모임 보기">
           {VIEWS.map((v) => (
             <button key={v.view} role="tab" aria-selected={view === v.view} onClick={() => setView(v.view)}>
               {v.label}
@@ -107,115 +148,54 @@ export function HomePage() {
         </div>
       </header>
 
-      <div className="section home">
-        {banner.map((m) => {
-          const date = kstParts(m.at).date
-          const p = dateParts(date)
-          return (
-            <button key={m.id} className="need-banner" onClick={() => setSel(date)}>
-              <span>
-                <strong>투표 필요 · {formatSpan(time(m.closesAt) - now)} 남음</strong>
-                <span>{p.month}/{p.day}({p.wd}) {m.title}</span>
-              </span>
-              {chevron('m9 18 6-6-6-6')}
+      {view === 'month' && (
+        <div className="section home">
+          {needs.length > 0 && (
+            <button className="need-banner" onClick={() => setSel(kstParts(needs[0].at).date)}>
+              <span className="need-dot" />
+              <span>다른 날짜에 투표 필요 {needs.length}개</span>
+              <TimeLeft closesAt={needs[0].closesAt} now={now} />
+              {chevron('m9 18 6-6-6-6', 18)}
             </button>
-          )
-        })}
+          )}
 
-        <div className="cal-nav">
-          <button aria-label="이전" onClick={() => move(-1)}>{chevron('m15 18-6-6 6-6')}</button>
-          <div aria-live="polite">
-            {navLabel}
-            {view === 'day' && sel === today && <span className="today-tag">오늘</span>}
+          <div className="cal-nav">
+            <button aria-label="이전 달" onClick={() => setSel(addMonths(sel, -1))}>{chevron('m15 18-6-6 6-6')}</button>
+            <div aria-live="polite">{year}년 {month}월</div>
+            <button aria-label="다음 달" onClick={() => setSel(addMonths(sel, 1))}>{chevron('m9 18 6-6-6-6')}</button>
           </div>
-          <button aria-label="다음" onClick={() => move(1)}>{chevron('m9 18 6-6-6-6')}</button>
+          {today.slice(0, 7) !== sel.slice(0, 7) && (
+            <button className="go-today" onClick={() => setSel(today)}>오늘로</button>
+          )}
+
+          <div className="month">
+            <div className="month-head">
+              {WEEKDAYS_MON.map((wd) => <span key={wd} className={wd === '토' ? 'wd-sat' : wd === '일' ? 'wd-sun' : undefined}>{wd}</span>)}
+            </div>
+            <div className="month-grid">
+              {Array.from({ length: weekdayMon(monthFirst) }, (_, i) => <span key={`blank-${i}`} />)}
+              {Array.from({ length: daysInMonth(sel) }, (_, i) => monthDay(addDate(monthFirst, i)))}
+            </div>
+          </div>
+
+          <div className="sel-label">{dayLabel(sel)}{sel === today && <span className="day-tag">오늘</span>}</div>
+          {on(sel).length > 0 ? dayCard(sel) : <p className="cal-empty">이날 모임 없음</p>}
         </div>
-        {!inRange(today) && (
-          <button className="go-today" onClick={() => setSel(today)}>오늘로</button>
-        )}
+      )}
 
-        {view === 'day' && (
-          <>
-            <div className="strip">
-              {week.map((date) => {
-                const p = dateParts(date)
-                const dot = dotOf(date)
-                return (
-                  <button
-                    key={date}
-                    className={`strip-day${date === sel ? ' strip-day--on' : ''}${date === today ? ' strip-day--today' : ''}`}
-                    aria-pressed={date === sel}
-                    aria-label={`${dayLabel(date)}${dot ? ', 모임 있음' : ''}`}
-                    onClick={() => setSel(date)}
-                  >
-                    <span>{p.wd}</span>
-                    <strong>{p.day}</strong>
-                    <i className={dot ? `dot dot--${dot}` : 'dot'} />
-                  </button>
-                )
-              })}
-            </div>
-            {dayList.map((m) => <MeetingCard key={m.id} meeting={m} roster={rosterOf(m)} now={now} size="big" />)}
-            {dayList.length === 0 && <p className="cal-empty">이날 모임 없음</p>}
-          </>
-        )}
-
-        {view === 'week' && (
-          <div className="week">
-            {week.map((date) => {
-              const p = dateParts(date)
-              const list = on(date)
-              return (
-                <div key={date} className={date === today ? 'week-row week-row--today' : 'week-row'}>
-                  <div className="week-date">
-                    <span>{p.wd}</span>
-                    <strong>{p.day}</strong>
-                  </div>
-                  <div className="week-list">
-                    {list.map((m) => <MeetingCard key={m.id} meeting={m} roster={rosterOf(m)} now={now} size="small" hideMin />)}
-                    {list.length === 0 && <div className="week-none" />}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
-
-        {view === 'month' && (
-          <>
-            <div className="month">
-              <div className="month-head">
-                {WEEKDAYS_MON.map((wd, i) => <span key={wd} className={i >= 5 ? 'weekend' : undefined}>{wd}</span>)}
-              </div>
-              <div className="month-grid">
-                {Array.from({ length: weekdayMon(monthFirst) }, (_, i) => <span key={`blank-${i}`} />)}
-                {Array.from({ length: daysInMonth(sel) }, (_, i) => {
-                  const date = addDate(monthFirst, i)
-                  const dot = dotOf(date)
-                  return (
-                    <button
-                      key={date}
-                      className={`month-day${date === sel ? ' month-day--on' : ''}${date === today ? ' month-day--today' : ''}`}
-                      aria-pressed={date === sel}
-                      aria-label={`${dayLabel(date)}${dot ? ', 모임 있음' : ''}`}
-                      onClick={() => setSel(date)}
-                    >
-                      <strong>{i + 1}</strong>
-                      <i className={dot ? `dot dot--${dot}` : 'dot'} />
-                    </button>
-                  )
-                })}
-              </div>
-              <div className="legend">
-                {LEGEND.map((l) => <span key={l.kind}><i className={`dot dot--${l.kind}`} />{l.label}</span>)}
-              </div>
-            </div>
-            <div className="sel-label">{dayLabel(sel)}{sel === today && <span className="today-tag">오늘</span>}</div>
-            {dayList.map((m) => <MeetingCard key={m.id} meeting={m} roster={rosterOf(m)} now={now} size="small" />)}
-            {dayList.length === 0 && <p className="cal-empty">이날 모임 없음</p>}
-          </>
-        )}
-      </div>
+      {view === 'list' && (
+        <div className="section home">
+          {monthGroups(upcoming)}
+          {upcoming.length === 0 && !loading && <p className="cal-empty">다가오는 모임 없음</p>}
+          {past.length > 0 && (
+            <button className="past-toggle" aria-expanded={pastOpen} onClick={() => setPastOpen(!pastOpen)}>
+              {pastOpen ? '지난 모임 접기' : '지난 모임 보기'}
+              {chevron(pastOpen ? 'm18 15-6-6-6 6' : 'm6 9 6 6 6-6', 18)}
+            </button>
+          )}
+          {pastOpen && monthGroups(past)}
+        </div>
+      )}
 
       {sheetOpen && (
         <Sheet title="내 클럽" onClose={() => setSheetOpen(false)}>

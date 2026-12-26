@@ -87,11 +87,6 @@ export function weekdayMon(date: string): number {
   return (asUtc(date).getUTCDay() + 6) % 7
 }
 
-/** 그 날짜가 속한 주의 월요일 */
-export function mondayOf(date: string): string {
-  return addDate(date, -weekdayMon(date))
-}
-
 /** 달을 옮긴다. 옮긴 달에 그 날짜가 없으면 말일로 맞춘다 */
 export function addMonths(date: string, months: number): string {
   const d = asUtc(date)
