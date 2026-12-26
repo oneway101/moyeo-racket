@@ -261,8 +261,6 @@ export function MeetingDetailPage() {
           </div>
         )}
 
-        <Comments meetingId={meeting.id} now={now} />
-
         <section className="card roster" aria-label="명단">
           <div className="roster-head">
             <h2>참석</h2>
@@ -299,6 +297,8 @@ export function MeetingDetailPage() {
             </div>
           </div>
         </section>
+
+        <Comments meetingId={meeting.id} now={now} />
       </div>
     </>
   )

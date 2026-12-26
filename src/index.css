@@ -783,20 +783,12 @@ a.btn { text-decoration: none; }
 }
 
 /* 댓글 */
-.talk-peek {
-  width: 100%; display: flex; align-items: center; gap: 11px; min-height: 62px; padding: 9px 12px 9px 14px;
-  border: none; border-radius: 14px; background: #fff; box-shadow: var(--shadow-sm); color: var(--color-accent-700); text-align: left; cursor: pointer;
-}
-.talk-peek:hover { background: var(--color-accent-100); }
-.talk-peek svg { flex: none; }
-.talk-peek > span { flex: 1; min-width: 0; display: flex; flex-direction: column; color: var(--color-text); }
-.talk-peek strong { font-size: 16px; }
-.talk-peek > span > span { font-size: 15px; color: var(--color-neutral-700); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.talk-card { gap: 14px; padding: 18px; }
 .talk-head { display: flex; align-items: baseline; justify-content: space-between; }
+.talk-head h2 { font-size: 21px; }
 .talk-head span { font-size: 16px; font-weight: 700; color: var(--color-neutral-800); }
-.talk-empty { padding: 20px 0; text-align: center; font-size: 16px; color: var(--color-neutral-700); }
-/* 댓글만 따로 움직여서 쓰는 칸이 늘 보인다 */
-.talk { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 15px; max-height: 50dvh; overflow-y: auto; overscroll-behavior: contain; }
+.talk-empty { font-size: 16px; color: var(--color-neutral-700); }
+.talk { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 15px; }
 .talk li { display: flex; gap: 10px; }
 .talk li > div { flex: 1; min-width: 0; }
 .talk-avatar {
@@ -805,7 +797,7 @@ a.btn { text-decoration: none; }
 }
 .talk-avatar--me { background: var(--color-accent-2-400); color: var(--color-accent-2-900); }
 .talk-by { display: flex; align-items: center; gap: 6px; }
-.talk-by strong { min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.talk .talk-by strong { min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .talk-by .badge { padding: 0 6px; border-radius: 5px; font-size: 13px; }
 .talk-by small { flex: none; margin-left: auto; font-size: 13px; color: var(--color-neutral-700); }
 .talk p { font-size: 16px; line-height: 1.45; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
