@@ -249,9 +249,9 @@ test.describe.serial('모여라켓', () => {
     await expect(m2.getByRole('heading', { name: /어느 클럽에/ })).toBeVisible()
   })
 
-  test('회원은 스스로 나갈 수 없고, 탈퇴는 운영진에게 요청하도록 안내한다', async () => {
+  test('회원은 스스로 클럽을 나갈 수 없다', async () => {
     await m1.goto('/me')
-    await expect(m1.getByText('클럽 탈퇴는 운영진에게 요청해 주세요')).toBeVisible()
+    await expect(m1.getByRole('button', { name: '로그아웃' })).toBeVisible()
     await expect(m1.getByRole('button', { name: /나가기|탈퇴/ })).toHaveCount(0)
   })
 

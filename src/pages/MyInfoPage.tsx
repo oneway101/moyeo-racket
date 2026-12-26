@@ -146,7 +146,6 @@ export function MyInfoPage() {
           로그아웃
         </button>
         <p className="hint center">로그아웃하면 이 기기의 알림도 꺼져요</p>
-        {current.role === 'member' && <p className="hint center">클럽 탈퇴는 운영진에게 요청해 주세요</p>}
       </div>
 
       {nick !== null && (
