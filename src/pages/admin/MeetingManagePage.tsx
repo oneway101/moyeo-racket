@@ -4,6 +4,7 @@ import { Confirm } from '../../components/Confirm'
 import { MeetingNoticeEditor } from '../../components/MeetingNotice'
 import { MeetingTicket } from '../../components/MeetingTicket'
 import { MemberName } from '../../components/MemberName'
+import { ShareButton } from '../../components/ShareButton'
 import { Sheet } from '../../components/Sheet'
 import { Splash } from '../../components/Splash'
 import { useToast } from '../../components/useToast'
@@ -91,6 +92,7 @@ export function MeetingManagePage() {
             </svg>
           </button>
           <h1>{meeting.title}</h1>
+          {status !== 'ready' && <ShareButton meeting={meeting} say={say} />}
           <button className="more-btn" aria-label="더보기" aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />

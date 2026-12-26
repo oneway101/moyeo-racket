@@ -51,6 +51,14 @@ begin
   begin insert into votes (meeting_id, user_id, choice, name) values (mt, b, 'attend', 'x'); log := log || 'FAIL direct-insert; ';
   exception when others then log := log || 'ok direct-insert-blocked; '; end;
   begin perform close_now(mt); log := log || 'FAIL member-close; '; exception when others then log := log || 'ok member-cannot-close; '; end;
+
+  -- 공유 미리보기: 로그인하지 않아도 열린 모임만 읽히고, 테이블은 여전히 읽을 수 없다
+  execute 'set local role anon';
+  select count(*) into n from share_preview(mt); log := log || case when n = 1 then 'ok share-open; ' else 'FAIL share-open '||n||'; ' end;
+  select count(*) into n from share_preview(mt2); log := log || case when n = 0 then 'ok share-ready-hidden; ' else 'FAIL share-ready '||n||'; ' end;
+  begin select count(*) into n from meetings; exception when others then n := 0; end;
+  log := log || case when n = 0 then 'ok anon-sees-nothing; ' else 'FAIL anon '||n||'; ' end;
+  execute 'set local role authenticated';
   begin perform add_guest(mt, '민준'); log := log || 'FAIL guest-without-vote; '; exception when others then log := log || 'ok guest-needs-vote; '; end;
   perform vote_attend(mt);
   perform set_config('request.jwt.claims', json_build_object('sub', c, 'role', 'authenticated')::text, true);
