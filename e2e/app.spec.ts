@@ -131,6 +131,20 @@ test.describe.serial('모여라켓', () => {
     await expect(waitChips(m2)).toHaveText(['1. 강지호'])
   })
 
+  test('모임 일시를 바꾸면 한 번 더 묻고, 투표는 그대로 남는다', async () => {
+    await admin.goto('/admin/meetings')
+    await admin.locator('.meeting-card', { hasText: '정원 2 모임' }).click()
+    await admin.getByRole('button', { name: '더보기' }).click()
+    await admin.getByRole('link', { name: '모임 정보 수정' }).click()
+    await admin.getByLabel('모임 날짜').fill(kstDate(3))
+    await admin.getByRole('button', { name: '저장' }).click()
+    const dialog = admin.getByRole('alertdialog', { name: '모임 일시를 바꿀까요?' })
+    await expect(dialog).toContainText('이미 한 투표와 순번, 게스트는 그대로 남아요')
+    await dialog.getByRole('button', { name: '바꾸고 알리기' }).click()
+    await expect(admin.getByRole('status')).toHaveText('모임 일시를 바꿨어요. 회원에게 알림을 보내요')
+    await expect(admin.getByRole('region', { name: '참석', exact: true }).locator('.manage-row')).not.toHaveCount(0)
+  })
+
   test('늦참은 정시 참석자 뒤에 서고, 취소하면 맨 뒤로 간다', async () => {
     await m1.reload()
     await m1.getByRole('button', { name: '늦게 도착하나요?' }).click()
