@@ -19,7 +19,6 @@ interface Picked {
   no: number
 }
 
-const PHASE = { open: '진행 중', ready: '시작 전', closed: '마감' } as const
 function formatStamp(iso: string): string {
   const p = kstParts(iso)
   return `${p.month}/${p.day} ${p.time}`
@@ -84,24 +83,18 @@ export function MeetingManagePage() {
   return (
     <>
       <header className="hero hero--dark hero--over detail-hero">
-        <div className="detail-top">
+        <div className="hero-title">
           <button className="hero-back" aria-label="모임 관리로 돌아가기" onClick={() => navigate('/admin/meetings')}>
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m15 18-6-6 6-6" />
             </svg>
           </button>
+          <h1>{meeting.title}</h1>
           <button className="more-btn" aria-label="더보기" aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
             </svg>
           </button>
-        </div>
-        <div className="detail-title">
-          <span className="pills">
-            <span className={`phase phase--${status}${roster.canceled ? ' phase--canceled' : ''}`}>{roster.canceled ? '취소됨' : PHASE[status]}</span>
-            {meeting.templateId && <span className="phase phase--reg">정기</span>}
-          </span>
-          <h1>{meeting.title}</h1>
         </div>
       </header>
 

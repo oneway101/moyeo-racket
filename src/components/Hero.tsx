@@ -9,7 +9,7 @@ interface Props {
   /** 있으면 제목 왼쪽에 뒤로 가기 버튼이 생긴다 */
   onBack?: () => void
   backLabel?: string
-  /** 제목 아래 작은 글씨 */
+  /** 제목 오른쪽 끝의 작은 글씨 */
   sub?: string
   children?: ReactNode
 }
@@ -27,8 +27,8 @@ export function Hero({ title, dark, over, onBack, backLabel = '뒤로', sub, chi
           </button>
         )}
         <h1>{title}</h1>
+        {sub && <span className="hero-sub">{sub}</span>}
       </div>
-      {sub && <span className="hero-sub">{sub}</span>}
       {children}
     </header>
   )

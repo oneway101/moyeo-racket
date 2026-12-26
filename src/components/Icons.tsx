@@ -1,10 +1,11 @@
+/* 하단 메뉴 아이콘. 고른 메뉴에서는 icon-fill이 채워지고 icon-line은 바탕색이 된다(index.css) */
 const base = {
   width: 26,
   height: 26,
   viewBox: '0 0 24 24',
   fill: 'none',
   stroke: 'currentColor',
-  strokeWidth: 2.75,
+  strokeWidth: 2,
   strokeLinecap: 'round' as const,
   strokeLinejoin: 'round' as const,
   'aria-hidden': true,
@@ -12,20 +13,22 @@ const base = {
 
 export const HomeIcon = () => (
   <svg {...base}>
-    <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
-    <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    <path className="icon-fill" d="M4 10.6 12 4l8 6.6V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z" />
+    <path className="icon-line" d="M12 20.5v-5" />
   </svg>
 )
 
 export const UserIcon = () => (
   <svg {...base}>
-    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-    <circle cx="12" cy="7" r="4" />
+    <circle className="icon-fill" cx="12" cy="8" r="4" />
+    <path className="icon-fill" d="M4.5 20.5c.4-4 3.4-6 7.5-6s7.1 2 7.5 6z" />
   </svg>
 )
 
-export const ShieldIcon = () => (
+export const AdminIcon = () => (
   <svg {...base}>
-    <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+    <rect className="icon-fill" x="5" y="4.5" width="14" height="16" rx="2.5" />
+    <path className="icon-line" d="M9 10.5h6M9 15h4" />
+    <path d="M9.5 4.5V3.5h5v1" />
   </svg>
 )
