@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Confirm } from '../../components/Confirm'
-import { MeetingNotesEditor } from '../../components/MeetingNotes'
+import { MeetingNoticeEditor } from '../../components/MeetingNotice'
 import { MeetingTicket } from '../../components/MeetingTicket'
 import { MemberName } from '../../components/MemberName'
 import { Sheet } from '../../components/Sheet'
@@ -110,7 +110,7 @@ export function MeetingManagePage() {
           </button>
         )}
 
-        <MeetingNotesEditor meeting={meeting} now={now} onSaved={() => say('공지와 안내를 저장했어요')} />
+        <MeetingNoticeEditor meeting={meeting} now={now} onSaved={() => say('공지를 저장했어요')} />
 
         {roster.canceled && (
           <div className="alert alert--warn">최소 {meeting.minPeople}명을 채우지 못해 모임이 취소됐어요.</div>

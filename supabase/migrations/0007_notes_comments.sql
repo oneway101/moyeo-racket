@@ -1,43 +1,25 @@
--- 모임 공지와 안내, 댓글.
--- 공지는 그때그때 알리는 소식, 안내는 준비물이나 주차처럼 늘 필요한 정보다. 둘 다 운영진만 쓴다.
+-- 모임 공지와 댓글. 공지는 코트 변경처럼 그때그때 알리는 소식이고, 운영진만 쓴다.
 
 alter table public.meetings
   add column notice text not null default '' check (char_length(notice) <= 300),
   add column notice_at timestamptz,
-  add column notice_by uuid references auth.users (id) on delete set null,
-  add column guide text not null default '' check (char_length(guide) <= 500);
+  add column notice_by uuid references auth.users (id) on delete set null;
 
--- 넘긴 것만 바꾼다. null이면 그대로 두고, 빈 글자면 지운다
-create function public.set_meeting_notes(p_meeting uuid, p_notice text, p_guide text) returns void
+-- 빈 글자를 넘기면 공지를 지운다
+create function public.set_notice(p_meeting uuid, p_notice text) returns void
 language plpgsql security definer set search_path = public as $$
-declare m meetings; n text; g text;
+declare m meetings; n text := btrim(coalesce(p_notice, ''), E' \n\r\t');
 begin
   select * into m from meetings where id = p_meeting;
   if m.id is null or not is_admin(m.club_id) then perform fail('운영진만 할 수 있어요'); end if;
-  n := btrim(coalesce(p_notice, m.notice), E' \n\r\t');
-  g := btrim(coalesce(p_guide, m.guide), E' \n\r\t');
   if char_length(n) > 300 then perform fail('공지는 300자까지 적을 수 있어요'); end if;
-  if char_length(g) > 500 then perform fail('안내는 500자까지 적을 수 있어요'); end if;
-  -- 누가 언제 썼는지는 공지 내용이 바뀔 때만 새로 적는다
-  update meetings set guide = g, notice = n,
-    notice_at = case when n = '' then null when n = m.notice then m.notice_at else now() end,
-    notice_by = case when n = '' then null when n = m.notice then m.notice_by else auth.uid() end
+  -- 내용이 그대로면 쓴 사람과 시각을 바꾸지 않는다
+  if n = m.notice then return; end if;
+  update meetings set notice = n,
+    notice_at = case when n = '' then null else now() end,
+    notice_by = case when n = '' then null else auth.uid() end
   where id = p_meeting;
 end $$;
-
--- 정기 모임의 새 회차는 바로 앞 회차의 안내를 이어받는다. 공지는 이어받지 않는다
-create function public.copy_guide() returns trigger
-language plpgsql security definer set search_path = public as $$
-begin
-  if new.template_id is not null and new.guide = '' then
-    new.guide := coalesce((select guide from meetings where template_id = new.template_id and occurrence < new.occurrence
-      order by occurrence desc limit 1), '');
-  end if;
-  return new;
-end $$;
-
-create trigger meetings_copy_guide before insert on public.meetings
-for each row execute function public.copy_guide();
 
 -- ── 댓글 ────────────────────────────────────────────────────────────────
 
@@ -83,6 +65,6 @@ begin
   delete from comments where id = p_comment;
 end $$;
 
-revoke execute on function public.set_meeting_notes(uuid, text, text), public.add_comment(uuid, text), public.delete_comment(uuid),
-  public.copy_guide() from public, anon, authenticated;
-grant execute on function public.set_meeting_notes(uuid, text, text), public.add_comment(uuid, text), public.delete_comment(uuid) to authenticated;
+revoke execute on function public.set_notice(uuid, text), public.add_comment(uuid, text), public.delete_comment(uuid)
+  from public, anon, authenticated;
+grant execute on function public.set_notice(uuid, text), public.add_comment(uuid, text), public.delete_comment(uuid) to authenticated;

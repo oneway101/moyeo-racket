@@ -2,10 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { call, supabase, useVersion } from './supabase'
 import { formatKstDay, kstParts, todayKst } from './time'
 
-/** 모임의 공지와 안내, 댓글. 공지는 그때그때의 소식, 안내는 준비물이나 주차처럼 늘 필요한 정보다 */
+/** 모임의 공지와 댓글 */
 
 export const NOTICE_MAX = 300
-export const GUIDE_MAX = 500
 export const COMMENT_MAX = 300
 
 export interface Comment {
@@ -45,9 +44,8 @@ const ok = (p: Promise<unknown>) => p.then((r) => r !== null)
 
 export function useNotesActions() {
   return {
-    /** 공지와 안내를 고친다. null이면 그대로 두고, 빈 글자면 지운다 (운영진) */
-    saveNotes: useCallback((meetingId: string, notice: string | null, guide: string | null) =>
-      ok(call('set_meeting_notes', { p_meeting: meetingId, p_notice: notice, p_guide: guide })), []),
+    /** 공지를 쓰거나 고친다. 비우면 지운다 (운영진) */
+    saveNotice: useCallback((meetingId: string, notice: string) => ok(call('set_notice', { p_meeting: meetingId, p_notice: notice })), []),
     addComment: useCallback((meetingId: string, body: string) => ok(call('add_comment', { p_meeting: meetingId, p_body: body })), []),
     /** 내가 쓴 댓글이나, 운영진이면 누구의 댓글이든 지운다 */
     deleteComment: useCallback((id: string) => ok(call('delete_comment', { p_comment: id })), []),
@@ -58,12 +56,4 @@ export function useNotesActions() {
 export function stampOf(iso: string, now: number): string {
   const p = kstParts(iso)
   return `${p.date === todayKst(now) ? '오늘' : formatKstDay(iso)} ${p.time}`
-}
-
-/** 안내를 한 줄씩 나눈다. "준비물: 물"처럼 적은 줄은 이름과 내용으로 나눠 가지런히 보여준다 */
-export function guideLines(guide: string): { label: string | null; text: string }[] {
-  return guide.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
-    const m = /^([^\d:：/]{1,6}?)\s*[:：]\s*(?!\/\/)(\S.*)$/.exec(line)
-    return m ? { label: m[1], text: m[2] } : { label: null, text: line }
-  })
 }

@@ -763,22 +763,16 @@ a.btn { text-decoration: none; }
 .name-chip { padding: 6px 12px; border-radius: 10px; background: var(--color-neutral-200); color: var(--color-neutral-900); font-size: 16px; }
 .name-chip--me { background: var(--color-accent-2-200); color: var(--color-accent-2-900); font-weight: 700; }
 
-/* 공지와 안내 */
-.notes { border: 1.5px solid var(--color-neutral-300); border-radius: 14px; background: #fff; overflow: hidden; }
-.notes--notice { border-color: var(--color-accent-2-500); }
-.notes-notice { padding: 12px 14px 13px; background: var(--color-accent-2-100); }
+/* 공지 */
+.notes { border: 1.5px solid var(--color-accent-2-500); border-radius: 14px; background: var(--color-accent-2-100); overflow: hidden; }
+.notes-notice { padding: 12px 14px 13px; }
 .notes-head { display: flex; align-items: center; gap: 7px; color: var(--color-accent-2-800); }
 .notes-head svg { flex: none; }
-.notes-head h2, .notes-guide h2 { flex: none; font-size: 16px; }
+.notes-head h2 { flex: none; font-size: 16px; }
 .notes-head span { flex: 1; min-width: 0; text-align: right; font-size: 14px; color: var(--color-neutral-700); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .notes-notice p { margin-top: 5px; font-size: 17px; line-height: 1.45; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
-.notes-guide { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; font-size: 16px; }
-.notes--notice .notes-guide { border-top: 1.5px solid var(--color-accent-2-500); }
-.notes-guide p { display: flex; gap: 12px; word-break: keep-all; overflow-wrap: anywhere; }
-.notes-guide p span { min-width: 0; }
-.notes-guide p span:first-child:not(:last-child) { flex: none; min-width: 50px; color: var(--color-neutral-700); }
 .notes-edit {
-  width: 100%; min-height: 46px; border: none; border-top: 1.5px dashed var(--color-neutral-300); background: transparent;
+  width: 100%; min-height: 46px; border: none; border-top: 1.5px solid var(--color-accent-2-500); background: #fff;
   color: var(--color-accent-700); font-size: 15px; font-weight: 700; cursor: pointer;
 }
 .notes-edit:hover { background: var(--color-accent-100); }
@@ -787,7 +781,6 @@ a.btn { text-decoration: none; }
   width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--color-neutral-400); resize: vertical;
   background: #fff; color: var(--color-text); font: inherit; font-size: 17px; line-height: 1.45;
 }
-.field > .hint { font-size: 15px; font-weight: 400; }
 
 /* 댓글 */
 .talk-peek {
