@@ -142,7 +142,7 @@ export function MeetingDetailPage() {
           </button>
         </div>
         {open && place.state !== 'none' && (
-          <p className="hint center">같은 버튼을 한 번 더 누르면 투표가 취소돼요. 마감 전까지 언제든 바꿀 수 있어요.</p>
+          <p className="hint center">한 번 더 누르면 투표가 취소돼요</p>
         )}
 
         <div className="extras">
