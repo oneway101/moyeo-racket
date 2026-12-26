@@ -10,7 +10,7 @@ import { call, reportProblem, showError, supabase, useVersion } from './supabase
  */
 
 export type DeviceState = 'on' | 'off' | 'blocked' | 'ios' | 'kakao' | 'unsupported'
-export type NotifyType = 'start' | 'soon' | 'promote' | 'eve' | 'cancel'
+export type NotifyType = 'start' | 'soon' | 'promote' | 'eve' | 'cancel' | 'change'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const NOTIFY_TYPES: { type: NotifyType; label: string; desc: string }[] = [
@@ -18,11 +18,12 @@ export const NOTIFY_TYPES: { type: NotifyType; label: string; desc: string }[] =
   { type: 'soon', label: '마감 임박', desc: '마감 3시간 전, 아직 투표하지 않았을 때' },
   { type: 'promote', label: '대기자 승급', desc: '대기에서 참석으로 바뀔 때' },
   { type: 'eve', label: '모임 전날', desc: '참석하는 모임 24시간 전' },
+  { type: 'change', label: '일시 변경', desc: '투표가 열린 모임의 일시가 바뀔 때' },
   { type: 'cancel', label: '모임 취소', desc: '최소 인원 미달로 모임이 취소될 때' },
 ]
 
 const DEVICE_KEY = 'moyeo.notify.device'
-const ALL_ON: Record<NotifyType, boolean> = { start: true, soon: true, promote: true, eve: true, cancel: true }
+const ALL_ON: Record<NotifyType, boolean> = { start: true, soon: true, promote: true, eve: true, cancel: true, change: true }
 
 function read(key: string): string | null {
   try {
@@ -92,7 +93,7 @@ export function NotifyProvider({ userId, children }: { userId: string; children:
     let alive = true
     supabase
       .from('notify_settings')
-      .select('start, soon, promote, eve, cancel')
+      .select('start, soon, promote, eve, cancel, change')
       .eq('user_id', userId)
       .maybeSingle()
       .then(({ data }) => alive && setTypes(data ? { ...ALL_ON, ...data } : ALL_ON))

@@ -4,7 +4,8 @@ import { Confirm } from '../../components/Confirm'
 import { Hero } from '../../components/Hero'
 import { useToast } from '../../components/useToast'
 import { CLUB_NAME_MAX, useClubs } from '../../data/clubs'
-import { copyText, inviteLink } from '../club/ClubInvitePage'
+import { copyText } from '../../data/clipboard'
+import { inviteLink } from '../club/ClubInvitePage'
 
 type Dialog = 'regen' | 'delete1' | 'delete2' | null
 

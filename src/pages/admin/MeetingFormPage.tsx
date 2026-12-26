@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Confirm } from '../../components/Confirm'
 import { Hero } from '../../components/Hero'
 import { Splash } from '../../components/Splash'
 import {
@@ -128,6 +129,7 @@ function MeetingForm() {
   )
   const set = (patch: Partial<Form>) => setF((prev) => ({ ...prev, ...patch }))
   const [busy, setBusy] = useState(false)
+  const [askMove, setAskMove] = useState(false)
 
   if (id && !editing) return <Navigate to="/admin/meetings" replace />
   if (tid && !template) return <Navigate to="/admin/regular" replace />
@@ -135,7 +137,12 @@ function MeetingForm() {
 
   const at = kstToIso(f.date, f.time)
   // 며칠 전을 골라 두면 모임 일시를 바꿀 때 시작과 마감도 같이 옮겨진다
-  const opensAt = f.openRule === 'custom' ? kstToIso(f.openDate, f.openTime) : at && addDays(at, -f.openRule)
+  const pickedOpensAt = f.openRule === 'custom' ? kstToIso(f.openDate, f.openTime) : at && addDays(at, -f.openRule)
+  // 이미 열린 투표는 모임을 뒤로 미뤄도 닫히지 않게 시작 시각을 그대로 둔다. 닫히면 투표한 회원에게도 모임이 안 보인다
+  const voteStarted = !!editing && new Date(editing.opensAt).getTime() <= now
+  const keepOpen = voteStarted && f.openRule !== 'custom' && f.openRule === editing.openRule &&
+    !!pickedOpensAt && new Date(pickedOpensAt).getTime() > now
+  const opensAt = keepOpen ? editing.opensAt : pickedOpensAt
   const closesAt = f.closeRule === 'custom' ? kstToIso(f.closeDate, f.closeTime) : at && addDays(at, -f.closeRule)
 
   const cap = f.cap ? Number(f.cap) : null
@@ -149,11 +156,16 @@ function MeetingForm() {
   const t = (iso: string) => new Date(iso).getTime()
   let timeError = ''
   if (at && opensAt && closesAt) {
-    if (t(opensAt) < t(addDays(at, -OPEN_DAYS_MAX))) timeError = `투표 시작은 모임 ${OPEN_DAYS_MAX}일 전부터 고를 수 있어요.`
+    const sameOpen = voteStarted && t(opensAt) === t(editing.opensAt)
+    if (!sameOpen && t(opensAt) < t(addDays(at, -OPEN_DAYS_MAX))) timeError = `투표 시작은 모임 ${OPEN_DAYS_MAX}일 전부터 고를 수 있어요.`
     else if (t(closesAt) <= t(opensAt)) timeError = '마감은 시작보다 뒤여야 해요.'
     else if (t(closesAt) > t(at)) timeError = '마감은 모임 시각보다 늦을 수 없어요.'
     else if (isNew && !f.regular && t(closesAt) <= now) timeError = '마감 시각이 이미 지났어요. 모임 일시나 마감을 바꿔 주세요.'
   }
+
+  // 투표가 열린 뒤에 앞으로의 일시로 바꾸면 회원에게 알림이 간다. 누구에게 가는지는 서버(queue_moved_meetings)와 같다
+  const willNotify = voteStarted && !!at && t(at) !== t(editing.at) && t(at) > now
+  const closedAfter = !!closesAt && t(closesAt) <= now
 
   // 정기 모임: 고른 내용이 매주 어떻게 반복되는지 문장으로 다시 보여준다
   const endError = f.regular && f.hasEnd && !!f.endDate && !!f.date && f.endDate < f.date
@@ -204,10 +216,16 @@ function MeetingForm() {
       if (saved) navigate('/admin/regular', { replace: true, state: { toast: template ? '정기 모임을 고쳤어요' : '정기 모임을 등록했어요' } })
       return
     }
+    if (willNotify && !askMove) {
+      setBusy(false)
+      setAskMove(true)
+      return
+    }
     const saved = editing ? await updateMeeting(editing.id, input) : await createMeeting(input)
     setBusy(false)
+    setAskMove(false)
     if (!saved) return
-    if (editing) navigate(`/admin/meetings/${editing.id}`, { replace: true })
+    if (editing) navigate(`/admin/meetings/${editing.id}`, { replace: true, ...(willNotify && { state: { toast: '모임 일시를 바꿨어요. 회원에게 알림을 보내요' } }) })
     else navigate('/admin/meetings', { replace: true, state: { toast: '모임을 만들었어요' } })
   }
 
@@ -366,7 +384,7 @@ function MeetingForm() {
             {f.openRule === 'custom' ? (
               <DateTimeFields label="투표 시작" date={f.openDate} time={f.openTime} onChange={(openDate, openTime) => set({ openDate, openTime })} />
             ) : (
-              <span className="hint">{resultText(opensAt, '열려요')}</span>
+              <span className="hint">{keepOpen ? '이미 열린 투표라 그대로 열려 있어요' : resultText(opensAt, '열려요')}</span>
             )}
           </div>
           <div className="field field--compact">
@@ -428,6 +446,25 @@ function MeetingForm() {
           {editing || template ? '저장' : f.regular ? '정기 모임 등록' : '모임 만들기'}
         </button>
       </form>
+
+      {askMove && editing && at && closesAt && (
+        <Confirm
+          title="모임 일시를 바꿀까요?"
+          points={[
+            `${formatKst(editing.at)}에서 ${formatKst(at)}으로 바뀌어요.`,
+            '이미 한 투표와 순번, 게스트는 그대로 남아요.',
+            ...(closedAfter
+              ? ['참석이거나 대기인 회원에게 알림이 가요.', '투표가 마감된 상태라 회원이 참석을 바꿀 수 없어요. 바꿀 수 있게 하려면 돌아가서 투표 마감을 다시 골라 주세요.']
+              : [`투표는 ${formatKst(closesAt)}에 마감돼요.`, '승인된 회원 모두에게 알림이 가요.']),
+          ]}
+          action="바꾸고 알리기"
+          actionDisabled={busy}
+          safe
+          cancelLabel="돌아가기"
+          onCancel={() => setAskMove(false)}
+          onConfirm={() => void submit()}
+        />
+      )}
     </>
   )
 }

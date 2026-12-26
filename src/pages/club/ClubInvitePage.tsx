@@ -1,22 +1,13 @@
 import { useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { EntryLayout } from '../../components/EntryLayout'
+import { copyText } from '../../data/clipboard'
 import { useClubs } from '../../data/clubs'
 
 /** 초대 링크 주소. 지금 열려 있는 주소를 기준으로 만든다 */
 // eslint-disable-next-line react-refresh/only-export-components
 export function inviteLink(code: string): string {
   return `${window.location.origin}/join/${code}`
-}
-
-// eslint-disable-next-line react-refresh/only-export-components
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    return false
-  }
 }
 
 /** 클럽을 만든 직후 초대 코드와 링크를 보여주는 화면 */

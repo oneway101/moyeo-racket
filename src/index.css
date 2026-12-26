@@ -198,6 +198,7 @@ button { -webkit-tap-highlight-color: transparent; }
 
 /* 로그인과 클럽 가입처럼 한 단계씩 보여주는 화면 */
 .app-main--entry { padding-bottom: 0; gap: 0; }
+.app-main:not(.app-main--entry) .entry { min-height: calc(100dvh - var(--nav-height) - env(safe-area-inset-bottom) - 24px); }
 .entry { flex: 1; min-height: 100dvh; display: flex; flex-direction: column; }
 .entry-hero {
   position: relative; overflow: hidden; flex: none;
@@ -667,6 +668,8 @@ a.btn { text-decoration: none; }
 .ticket .day-date strong { font-size: 44px; }
 .ticket-info { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 14px 16px; font-size: 16px; }
 .ticket-time { font-size: 28px; line-height: 1.15; font-weight: 800; color: var(--color-accent-800); }
+.ticket--shared { margin: 0; }
+.ticket-title { font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
 .ticket-place { word-break: keep-all; overflow-wrap: anywhere; }
 /* 도장과 글자가 겹치지 않게 비켜 준다 */
 .ticket--attend .ticket-place { padding-right: 70px; }
