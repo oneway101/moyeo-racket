@@ -550,20 +550,25 @@ a.btn { text-decoration: none; }
 .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px 3px; }
 .wd-sat { color: #2563c9; }
 .wd-sun { color: #c43127; }
+/* 색과 표시는 날짜 쪽에만 넣고, 아래 인원 쪽은 칠하지 않는다 */
 .month-day {
-  height: 60px; padding: 5px 0 0; border: none; border-radius: 10px; background: transparent; color: var(--color-text); cursor: pointer;
+  position: relative; height: 64px; padding: 4px 0 0; border: none; border-radius: 10px; background: transparent; color: var(--color-text); cursor: pointer;
   display: flex; flex-direction: column; align-items: center;
 }
-.month-day strong { font-size: 22px; line-height: 30px; font-weight: 500; }
-.month-count { display: flex; align-items: center; gap: 3px; border-radius: 3px; font-size: 16px; line-height: 20px; font-weight: 700; white-space: nowrap; }
+.month-day strong { width: 37px; height: 37px; font-size: 22px; line-height: 36px; font-weight: 500; }
+.month-count { display: flex; align-items: center; gap: 3px; font-size: 16px; line-height: 20px; font-weight: 700; white-space: nowrap; }
 .month-count--many { font-size: 14px; letter-spacing: -0.4px; }
 .month-day--past { color: var(--color-neutral-700); }
-.month-day--attend { background: #bfe6c9; }
-/* 투표할 날은 둘째 줄에 형광펜을 긋는다 */
-.month-day--needs .month-count { padding: 0 3px; background: linear-gradient(transparent 45%, var(--color-accent-2-400) 45%); }
+/* 참석하는 날은 날짜 뒤에 테니스공을 놓는다 */
+.month-day--attend strong {
+  background: center / 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'%3E%3CclipPath id='c'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3C/clipPath%3E%3Ccircle cx='36' cy='36' r='35' fill='%23cbe034'/%3E%3Cg clip-path='url(%23c)' fill='none' stroke='%23fff' stroke-width='5.5'%3E%3Cpath transform='rotate(-59 36 36)' d='M2 2Q36 28 70 2M2 70Q36 44 70 70'/%3E%3C/g%3E%3C/svg%3E");
+}
+.month-day--needs::after {
+  content: ''; position: absolute; top: -3px; right: -2px; width: 9px; height: 9px;
+  border-radius: 999px; background: #e0393e; box-shadow: 0 0 0 1.5px #fff;
+}
 .month-day--today { box-shadow: inset 0 0 0 1.5px var(--color-neutral-500); }
-.month-day--on { background: var(--color-accent-600); color: #fff; box-shadow: none; }
-.month-day--on.month-day--needs .month-count { padding: 0 1px; border-radius: 0; background: linear-gradient(transparent 86%, var(--color-accent-2-400) 86%); }
+.month-day--on { box-shadow: inset 0 0 0 2.5px var(--color-text); }
 
 .month-group { display: flex; flex-direction: column; gap: 12px; }
 .month-group h2 { margin-bottom: -2px; font-size: 24px; line-height: 1.3; }
@@ -622,7 +627,7 @@ a.btn { text-decoration: none; }
   .home { padding: 0 14px; }
   .need-banner { gap: 6px; padding: 0 6px 0 10px; font-size: 14px; letter-spacing: -0.3px; }
   .month-count--many { font-size: 13px; letter-spacing: -0.6px; }
-  .month-day--needs .month-count--many { padding: 0; }
+  .month-day strong { width: 34px; height: 37px; }
   .day-card { grid-template-columns: 72px minmax(0, 1fr); }
   .day-date { font-size: 18px; }
   .day-date strong { font-size: 32px; }
@@ -632,6 +637,9 @@ a.btn { text-decoration: none; }
   .vote-when .day-tag { padding: 1px 6px; font-size: 12px; }
   .vote-foot { font-size: 14px; }
   .vote-count, .vote-left { gap: 4px; }
+}
+@media (max-width: 339px) {
+  .month-count--many { font-size: 11.5px; }
 }
 
 /* 모임 상세 */
