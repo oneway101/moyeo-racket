@@ -550,7 +550,7 @@ a.btn { text-decoration: none; }
 .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px 3px; }
 .wd-sat { color: #2563c9; }
 .wd-sun { color: #c43127; }
-/* 날짜 쪽에는 참석을, 인원 쪽에는 투표했는지를 표시한다. 고른 날은 칸 전체를 칠한다 */
+/* 날짜 쪽에는 참석을, 인원 쪽에는 투표할 모임이 남았는지를 표시한다. 고른 날은 칸 전체를 칠한다 */
 .month-day {
   position: relative; height: 64px; padding: 4px 0 0; border: none; border-radius: 10px; background: transparent; color: var(--color-text); cursor: pointer;
   display: flex; flex-direction: column; align-items: center;
@@ -563,13 +563,10 @@ a.btn { text-decoration: none; }
 .month-day--attend strong {
   background: center / 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'%3E%3CclipPath id='c'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3C/clipPath%3E%3Ccircle cx='36' cy='36' r='35' fill='%23cbe034'/%3E%3Cg clip-path='url(%23c)' fill='none' stroke='%23fff' stroke-width='5.5'%3E%3Cpath transform='rotate(-59 36 36)' d='M2 2Q36 28 70 2M2 70Q36 44 70 70'/%3E%3C/g%3E%3C/svg%3E");
 }
-/* 인원 글자에 긋는 줄. 투표한 날은 형광색, 투표할 날은 연한 색이다 */
-.month-day--voted { --mark: var(--color-accent-2-400); }
-.month-day--needs { --mark: #cfe9d5; }
-.month-day--voted .month-count, .month-day--needs .month-count { padding: 0 3px; border-radius: 3px; background: linear-gradient(transparent 40%, var(--mark) 40%); }
+.month-day--needs .month-count { padding: 0 3px; border-radius: 3px; background: linear-gradient(transparent 40%, #cfe9d5 40%); }
 .month-day--on { background: var(--color-accent-600); color: #fff; }
 /* 진초록 칸에서는 흰 글자가 잘 보이도록 밑줄로 긋는다 */
-.month-day--on.month-day--voted .month-count, .month-day--on.month-day--needs .month-count { border-radius: 0; background: linear-gradient(transparent 86%, var(--mark) 86%); }
+.month-day--on.month-day--needs .month-count { border-radius: 0; background: linear-gradient(transparent 86%, #cfe9d5 86%); }
 .month-day--on.month-day--attend strong { color: var(--color-text); }
 
 .month-group { display: flex; flex-direction: column; gap: 12px; }
@@ -629,7 +626,7 @@ a.btn { text-decoration: none; }
   .home { padding: 0 14px; }
   .need-banner { gap: 6px; padding: 0 6px 0 10px; font-size: 14px; letter-spacing: -0.3px; }
   .month-count--many { font-size: 13px; letter-spacing: -0.6px; }
-  .month-day--voted .month-count, .month-day--needs .month-count { padding: 0 1px; }
+  .month-day--needs .month-count { padding: 0 1px; }
   .month-day strong { width: 34px; height: 37px; }
   .day-card { grid-template-columns: 72px minmax(0, 1fr); }
   .day-date { font-size: 18px; }

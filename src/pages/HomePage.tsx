@@ -96,13 +96,11 @@ export function HomePage() {
     const attending = has(date, 'attend')
     // 하나라도 투표할 모임이 남아 있으면 투표할 날로 본다
     const needed = has(date, 'needs')
-    const voted = !needed && date >= today && list.some((m) => rosterOf(m).mine !== null)
     const classes = [
       'month-day',
       date < today && 'month-day--past',
       date >= today && attending && 'month-day--attend',
       needed && 'month-day--needs',
-      voted && 'month-day--voted',
       date === sel && 'month-day--on',
     ]
     const label = [
@@ -112,7 +110,6 @@ export function HomePage() {
       list.length > 1 && `모임 ${list.length}개`,
       attending && '내가 참석',
       needed && '투표 필요',
-      voted && '투표함',
     ]
     return (
       <button
