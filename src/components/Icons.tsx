@@ -32,3 +32,10 @@ export const AdminIcon = () => (
     <path d="M9.5 4.5V3.5h5v1" />
   </svg>
 )
+
+/** 참석 인원 앞에 놓는 사람 */
+export const PersonIcon = ({ size }: { size: number }) => (
+  <svg width={size} height={size} viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+    <circle cx="7" cy="4" r="3" /><path d="M1.2 13c0-3.2 2.5-5 5.8-5s5.8 1.8 5.8 5z" />
+  </svg>
+)
