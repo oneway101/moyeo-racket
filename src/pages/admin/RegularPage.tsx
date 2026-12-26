@@ -86,7 +86,7 @@ export function RegularPage() {
             <div key={t.id} className="card template">
               <strong className="template-title">{t.title}</strong>
               <span className="template-repeat">
-                {repeatLabel(t.repeat, date)} {kstParts(t.firstAt).time}
+                {repeatLabel(t.rule, date)} {kstParts(t.firstAt).time}
                 {t.endDate && ` · ${dayText(t.endDate)}까지`}
               </span>
               <span className="template-meta">{meta}</span>

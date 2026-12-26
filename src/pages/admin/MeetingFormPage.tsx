@@ -7,9 +7,11 @@ import {
   CAPACITY_MAX, OPEN_DAYS_MAX, PLACE_MAX, TITLE_MAX, useMeetings,
   type CloseRule, type Meeting, type OpenRule, type Template,
 } from '../../data/meetings'
-import { offsetText, repeatLabel, upcomingDates, type Repeat } from '../../data/recurrence'
-import { addDays, formatKst, kstParts, kstToIso, todayKst } from '../../data/time'
+import { dateOfCount, offsetText, repeatLabel, upcomingDates, withFirstDate, type RepeatRule } from '../../data/recurrence'
+import { addDate, addDays, formatKst, kstParts, kstToIso, todayKst } from '../../data/time'
 import { useVotes } from '../../data/votes'
+import { EndField, LeftOpen, NextDates, Overlaps, RepeatFields, VoteTimeField, type Overlap } from './RegularFields'
+import { CLOSE_PICKS, offsetOf, OPEN_PICKS, quickPicks, ruleOf, voteTimeOf, type EndMode, type VoteTime } from './voteTime'
 
 const OPEN_OPTIONS: { rule: OpenRule; label: string }[] = [
   { rule: 14, label: '2주 전' }, { rule: 7, label: '7일 전' }, { rule: 3, label: '3일 전' },
@@ -19,6 +21,9 @@ const CLOSE_OPTIONS: { rule: CloseRule; label: string }[] = [
   { rule: 1, label: '하루 전' }, { rule: 3, label: '3일 전' }, { rule: 5, label: '5일 전' },
   { rule: 'custom', label: '직접 선택' },
 ]
+
+/** 다른 모임과 겹치는지 며칠 앞까지 볼지 */
+const OVERLAP_DAYS = 56
 
 interface Form {
   title: string
@@ -37,13 +42,18 @@ interface Form {
   guestCap: boolean
   /** 정기 모임으로 등록하는지 */
   regular: boolean
-  repeat: Repeat
-  /** 반복 종료일. 비우면 계속 반복 */
+  /** 첫 모임의 요일과 몇째 주는 빼고, 더 고른 것만 담는다. 첫 모임 날짜를 바꾸면 그쪽만 따라 바뀐다 */
+  rule: RepeatRule
+  endMode: EndMode
   endDate: string
-  hasEnd: boolean
+  endCount: string
+  /** 정기 모임의 투표 시작과 마감 */
+  openTimeOf: VoteTime
+  closeTimeOf: VoteTime
+  /** 다른 모임과 겹쳐서 건너뛸 날짜와, 새 조건에 맞지 않아 지울 모임 id */
+  skips: string[]
+  drops: string[]
 }
-
-const REPEATS: Repeat[] = ['weekly', 'biweekly', 'monthlyDate', 'monthlyNth']
 
 /** 정기 모임 설정을 첫 회차 모임처럼 펼쳐서 같은 입력 칸에 넣는다 */
 function templateAsMeeting(t: Template): Meeting {
@@ -54,8 +64,22 @@ function templateAsMeeting(t: Template): Meeting {
   }
 }
 
+/** 저장된 규칙에서 첫 모임의 요일과 몇째 주를 뺀다 */
+function extraRule(t: Template): RepeatRule {
+  const own = withFirstDate({ ...t.rule, weekdays: [], nths: [] }, kstParts(t.firstAt).date)
+  return {
+    ...t.rule,
+    weekdays: t.rule.weekdays.filter((d) => !own.weekdays.includes(d)), nths: t.rule.nths.filter((n) => !own.nths.includes(n)),
+  }
+}
+
 function initialForm(m: Meeting | null, t: Template | null, regular: boolean): Form {
-  const extra = { regular: !!t || regular, repeat: t?.repeat ?? ('weekly' as Repeat), endDate: t?.endDate ?? '', hasEnd: !!t?.endDate }
+  const extra = {
+    regular: !!t || regular, rule: t ? extraRule(t) : { repeat: 'weekly' as const, every: 1, weekdays: [], nths: [] },
+    endMode: (t?.endDate ? 'date' : 'none') as EndMode, endDate: t?.endDate ?? '', endCount: '10', skips: [], drops: [],
+    openTimeOf: t ? voteTimeOf(t.firstAt, t.openOffset) : { days: 7, at: 'same' },
+    closeTimeOf: t ? voteTimeOf(t.firstAt, t.closeOffset) : { days: 1, at: 'same' },
+  }
   if (!m) {
     return {
       title: '', date: '', time: '', place: '', cap: '', minP: '',
@@ -119,7 +143,7 @@ export function MeetingFormPage() {
 function MeetingForm() {
   const { id, tid } = useParams()
   const [params] = useSearchParams()
-  const { getMeeting, createMeeting, updateMeeting, getTemplate, createTemplate, updateTemplate, now } = useMeetings()
+  const { meetings, templates, upcomingOf, deleteMeeting, getMeeting, createMeeting, updateMeeting, getTemplate, createTemplate, updateTemplate, now } = useMeetings()
   const { rosterOf } = useVotes()
   const navigate = useNavigate()
   const editing = id ? getMeeting(id) : null
@@ -137,13 +161,14 @@ function MeetingForm() {
 
   const at = kstToIso(f.date, f.time)
   // 며칠 전을 골라 두면 모임 일시를 바꿀 때 시작과 마감도 같이 옮겨진다
+  const before = (v: VoteTime) => at && new Date(new Date(at).getTime() - offsetOf(at, v)).toISOString()
   const pickedOpensAt = f.openRule === 'custom' ? kstToIso(f.openDate, f.openTime) : at && addDays(at, -f.openRule)
   // 이미 열린 투표는 모임을 뒤로 미뤄도 닫히지 않게 시작 시각을 그대로 둔다. 닫히면 투표한 회원에게도 모임이 안 보인다
   const voteStarted = !!editing && new Date(editing.opensAt).getTime() <= now
   const keepOpen = voteStarted && f.openRule !== 'custom' && f.openRule === editing.openRule &&
     !!pickedOpensAt && new Date(pickedOpensAt).getTime() > now
-  const opensAt = keepOpen ? editing.opensAt : pickedOpensAt
-  const closesAt = f.closeRule === 'custom' ? kstToIso(f.closeDate, f.closeTime) : at && addDays(at, -f.closeRule)
+  const opensAt = f.regular ? before(f.openTimeOf) : keepOpen ? editing.opensAt : pickedOpensAt
+  const closesAt = f.regular ? before(f.closeTimeOf) : f.closeRule === 'custom' ? kstToIso(f.closeDate, f.closeTime) : at && addDays(at, -f.closeRule)
 
   const cap = f.cap ? Number(f.cap) : null
   const minP = f.minP ? Number(f.minP) : null
@@ -168,14 +193,48 @@ function MeetingForm() {
   const closedAfter = !!closesAt && t(closesAt) <= now
 
   // 정기 모임: 고른 내용이 매주 어떻게 반복되는지 문장으로 다시 보여준다
-  const endError = f.regular && f.hasEnd && !!f.endDate && !!f.date && f.endDate < f.date
+  const endError = f.regular && f.endMode === 'date' && !!f.endDate && !!f.date && f.endDate < f.date
+  const endDate =
+    f.endMode === 'date' ? f.endDate || null
+    : f.endMode === 'count' && f.date && f.endCount ? dateOfCount(f.date, f.rule, Number(f.endCount)) : null
+
+  // 다른 모임과 같은 날인 회차. 이미 만들어졌거나 건너뛰기로 한 회차는 뺀다
+  const overlaps: Overlap[] = []
+  const leftOpen: { id: string; date: string; time: string; attend: number }[] = []
+  if (f.regular && f.date) {
+    const today = todayKst(now)
+    const until = addDate(f.date > today ? f.date : today, OVERLAP_DAYS)
+    const others = new Map<string, string[]>()
+    const add = (iso: string, title: string) => {
+      const p = kstParts(iso)
+      others.set(p.date, [...(others.get(p.date) ?? []), `${title} ${p.time}`])
+    }
+    for (const m of meetings) if (t(m.at) > now && (!template || m.templateId !== template.id)) add(m.at, m.title)
+    for (const other of templates) {
+      if (other.id === template?.id) continue
+      for (const o of upcomingOf(other, OVERLAP_DAYS)) if (!o.skipped && !o.meeting && o.date <= until) add(o.at, other.title)
+    }
+    const mine = template ? meetings.filter((m) => m.templateId === template.id && m.occurrence) : []
+    for (const date of upcomingDates(f.date, f.rule, endDate, today, OVERLAP_DAYS)) {
+      const list = others.get(date)
+      if (date <= until && list && !template?.skips.includes(date) && !mine.some((m) => m.occurrence === date)) overlaps.push({ date, others: list })
+    }
+    for (const m of mine) {
+      if (t(m.at) <= now || upcomingDates(f.date, f.rule, endDate, m.occurrence!, 1)[0] === m.occurrence) continue
+      const p = kstParts(m.at)
+      leftOpen.push({ id: m.id, date: p.date, time: p.time, attend: rosterOf(m).attendCount })
+    }
+  }
+  const openPicks = quickPicks(meetings.map((m) => voteTimeOf(m.at, t(m.at) - t(m.opensAt))), OPEN_PICKS)
+  const closePicks = quickPicks(meetings.map((m) => voteTimeOf(m.at, t(m.at) - t(m.closesAt))), CLOSE_PICKS)
+
   let regSummary = ''
   let regNext = ''
   if (f.regular && at && opensAt && closesAt && !timeError) {
     const openOffset = t(at) - t(opensAt), closeOffset = t(at) - t(closesAt)
-    regSummary = `${repeatLabel(f.repeat, f.date)} ${f.time} 모임이에요. 투표는 ${offsetText(at, openOffset)}에 열리고 ${offsetText(at, closeOffset)}에 마감돼요.`
+    regSummary = `${repeatLabel(f.rule, f.date)} ${f.time} 모임이에요. 투표는 ${offsetText(at, openOffset)}에 열리고 ${offsetText(at, closeOffset)}에 마감돼요.`
     // 마감 전인 가장 가까운 회차를 찾아 첫 투표가 언제 열리는지 알려 준다
-    const next = upcomingDates(f.date, f.repeat, f.hasEnd && f.endDate ? f.endDate : null, todayKst(now), 6)
+    const next = upcomingDates(f.date, f.rule, endDate, todayKst(now), 40)
       .map((date) => kstToIso(date, f.time))
       .find((iso): iso is string => !!iso && t(iso) - closeOffset > now)
     if (!next) regNext = '종료일 안에 열릴 회차가 없어요.'
@@ -194,7 +253,7 @@ function MeetingForm() {
 
   const ready =
     f.title.trim().length > 0 && !!at && !!opensAt && !!closesAt && !minError && !capError && !timeError &&
-    !endError && !(f.regular && f.hasEnd && !f.endDate)
+    !endError && !(f.regular && f.endMode !== 'none' && !endDate)
 
   const submit = async () => {
     if (!ready || !at || !opensAt || !closesAt || busy) return
@@ -206,12 +265,16 @@ function MeetingForm() {
     }
     if (f.regular) {
       const regularInput = {
-        title: input.title, firstAt: at, repeat: f.repeat, endDate: f.hasEnd && f.endDate ? f.endDate : null,
+        title: input.title, firstAt: at, rule: withFirstDate(f.rule, f.date), endDate,
         place: input.place, capacity: cap, minPeople: minP,
-        openRule: f.openRule, openOffset: t(at) - t(opensAt), closeRule: f.closeRule, closeOffset: t(at) - t(closesAt),
+        openRule: ruleOf<OpenRule>(f.openTimeOf, [14, 7, 3, 1]), openOffset: t(at) - t(opensAt),
+        closeRule: ruleOf<CloseRule>(f.closeTimeOf, [1, 3, 5]), closeOffset: t(at) - t(closesAt),
         guestAllowed: f.guestOn, guestInCapacity: guestCapOn,
+        skips: overlaps.map((o) => o.date).filter((d) => f.skips.includes(d)),
       }
       const saved = template ? await updateTemplate(template.id, regularInput) : await createTemplate(regularInput)
+      // 조건을 먼저 바꾼 뒤에 지워야 지운 회차가 다시 만들어지지 않는다
+      if (saved) for (const m of leftOpen) if (f.drops.includes(m.id)) await deleteMeeting(m.id)
       setBusy(false)
       if (saved) navigate('/admin/regular', { replace: true, state: { toast: template ? '정기 모임을 고쳤어요' : '정기 모임을 등록했어요' } })
       return
@@ -232,7 +295,7 @@ function MeetingForm() {
   const title = template ? '정기 모임 수정' : editing ? '모임 수정' : f.regular ? '정기 모임 등록' : '새 모임'
   const back = template ? '/admin/regular' : editing ? `/admin/meetings/${editing.id}` : '/admin/meetings'
 
-  const resultText = (iso: string | null, verb: string) => (iso ? `${formatKst(iso)}에 ${verb}` : '모임 일시를 고르면 알려 드려요')
+  const resultText = (iso: string | null, verb: string) => (iso ? `${f.regular ? '첫 모임 투표는 ' : ''}${formatKst(iso)}에 ${verb}` : '모임 일시를 고르면 알려 드려요')
 
   return (
     <>
@@ -284,37 +347,20 @@ function MeetingForm() {
           )}
           {f.regular && (
             <div className="regular-box">
-              <div className="field field--compact">
-                <span>반복</span>
-                {f.date ? (
-                  <div className="chips">
-                    {REPEATS.map((r) => (
-                      <button key={r} type="button" aria-pressed={f.repeat === r} onClick={() => set({ repeat: r })}>
-                        {repeatLabel(r, f.date)}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="hint">첫 모임 날짜를 고르면 반복 방법이 나와요</span>
-                )}
-              </div>
-              <div className="field field--compact">
-                <span>반복 종료</span>
-                <div className="chips">
-                  <button type="button" aria-pressed={!f.hasEnd} onClick={() => set({ hasEnd: false })}>계속 반복</button>
-                  <button type="button" aria-pressed={f.hasEnd} onClick={() => set({ hasEnd: true })}>종료일 지정</button>
-                </div>
-                {f.hasEnd && (
-                  <input type="date" value={f.endDate} min={f.date || undefined} aria-label="반복 종료일" onChange={(e) => set({ endDate: e.target.value })} />
-                )}
-                {endError && <span className="field-error" role="alert">종료일은 첫 모임보다 뒤여야 해요</span>}
-              </div>
+              <RepeatFields firstDate={f.date} rule={f.rule} onChange={(rule) => set({ rule })} />
+              <EndField
+                mode={f.endMode} date={f.endDate} count={f.endCount} firstDate={f.date} lastDate={endDate} error={endError}
+                onChange={(p) => set({ ...(p.mode && { endMode: p.mode }), ...(p.date !== undefined && { endDate: p.date }), ...(p.count !== undefined && { endCount: p.count }) })}
+              />
               {regSummary && (
                 <div className="alert alert--info">
                   <strong>{regSummary}</strong>
                   {regNext && <span>{regNext}</span>}
+                  <NextDates dates={upcomingDates(f.date, f.rule, endDate, todayKst(now), 6)} />
                 </div>
               )}
+              <Overlaps list={overlaps} skips={f.skips} onChange={(skips) => set({ skips })} />
+              <LeftOpen list={leftOpen} drops={f.drops} onChange={(drops) => set({ drops })} />
             </div>
           )}
           <label className="field field--compact">
@@ -363,53 +409,62 @@ function MeetingForm() {
         </div>
 
         <div className="card form-card">
-          <div className="field field--compact">
-            <span>투표 시작</span>
-            <div className="chips">
-              {OPEN_OPTIONS.map((o) => (
-                <button
-                  key={o.label}
-                  type="button"
-                  aria-pressed={f.openRule === o.rule}
-                  onClick={() => {
-                    // 직접 선택으로 바꿀 때는 지금 계산된 시각에서 시작한다
-                    const base = opensAt ? kstParts(opensAt) : null
-                    set({ openRule: o.rule, ...(o.rule === 'custom' && base ? { openDate: base.date, openTime: base.time } : {}) })
-                  }}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
-            {f.openRule === 'custom' ? (
-              <DateTimeFields label="투표 시작" date={f.openDate} time={f.openTime} onChange={(openDate, openTime) => set({ openDate, openTime })} />
-            ) : (
-              <span className="hint">{keepOpen ? '이미 열린 투표라 그대로 열려 있어요' : resultText(opensAt, '열려요')}</span>
-            )}
-          </div>
-          <div className="field field--compact">
-            <span>투표 마감</span>
-            <div className="chips">
-              {CLOSE_OPTIONS.map((o) => (
-                <button
-                  key={o.label}
-                  type="button"
-                  aria-pressed={f.closeRule === o.rule}
-                  onClick={() => {
-                    const base = closesAt ? kstParts(closesAt) : null
-                    set({ closeRule: o.rule, ...(o.rule === 'custom' && base ? { closeDate: base.date, closeTime: base.time } : {}) })
-                  }}
-                >
-                  {o.label}
-                </button>
-              ))}
-            </div>
-            {f.closeRule === 'custom' ? (
-              <DateTimeFields label="투표 마감" date={f.closeDate} time={f.closeTime} onChange={(closeDate, closeTime) => set({ closeDate, closeTime })} />
-            ) : (
-              <span className="hint">{resultText(closesAt, '마감돼요')}</span>
-            )}
-          </div>
+          {f.regular ? (
+            <>
+              <VoteTimeField label="투표 시작" picks={openPicks} value={f.openTimeOf} meetingTime={f.time} result={resultText(opensAt, '열려요')} onChange={(openTimeOf) => set({ openTimeOf })} />
+              <VoteTimeField label="투표 마감" picks={closePicks} value={f.closeTimeOf} meetingTime={f.time} result={resultText(closesAt, '마감돼요')} onChange={(closeTimeOf) => set({ closeTimeOf })} />
+            </>
+          ) : (
+            <>
+              <div className="field field--compact">
+                <span>투표 시작</span>
+                <div className="chips">
+                  {OPEN_OPTIONS.map((o) => (
+                    <button
+                      key={o.label}
+                      type="button"
+                      aria-pressed={f.openRule === o.rule}
+                      onClick={() => {
+                        // 직접 선택으로 바꿀 때는 지금 계산된 시각에서 시작한다
+                        const base = opensAt ? kstParts(opensAt) : null
+                        set({ openRule: o.rule, ...(o.rule === 'custom' && base ? { openDate: base.date, openTime: base.time } : {}) })
+                      }}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+                {f.openRule === 'custom' ? (
+                  <DateTimeFields label="투표 시작" date={f.openDate} time={f.openTime} onChange={(openDate, openTime) => set({ openDate, openTime })} />
+                ) : (
+                  <span className="hint">{keepOpen ? '이미 열린 투표라 그대로 열려 있어요' : resultText(opensAt, '열려요')}</span>
+                )}
+              </div>
+              <div className="field field--compact">
+                <span>투표 마감</span>
+                <div className="chips">
+                  {CLOSE_OPTIONS.map((o) => (
+                    <button
+                      key={o.label}
+                      type="button"
+                      aria-pressed={f.closeRule === o.rule}
+                      onClick={() => {
+                        const base = closesAt ? kstParts(closesAt) : null
+                        set({ closeRule: o.rule, ...(o.rule === 'custom' && base ? { closeDate: base.date, closeTime: base.time } : {}) })
+                      }}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+                {f.closeRule === 'custom' ? (
+                  <DateTimeFields label="투표 마감" date={f.closeDate} time={f.closeTime} onChange={(closeDate, closeTime) => set({ closeDate, closeTime })} />
+                ) : (
+                  <span className="hint">{resultText(closesAt, '마감돼요')}</span>
+                )}
+              </div>
+            </>
+          )}
           {timeError && <span className="field-error" role="alert">{timeError}</span>}
         </div>
 

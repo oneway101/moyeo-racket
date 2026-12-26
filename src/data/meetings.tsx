@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useClubs } from './clubs'
-import { upcomingDates, type Repeat } from './recurrence'
+import { upcomingDates, withFirstDate, type RepeatRule } from './recurrence'
 import { call, supabase, useVersion } from './supabase'
 import { kstParts, kstToIso, todayKst } from './time'
 
@@ -10,7 +10,7 @@ export const TITLE_MAX = 50
 export const PLACE_MAX = 100
 export const CAPACITY_MAX = 999
 /** 투표 시작은 모임 며칠 전부터 고를 수 있는지 */
-export const OPEN_DAYS_MAX = 14
+export const OPEN_DAYS_MAX = 28
 
 /** 모임 며칠 전에 여는지. 직접 고른 시각이면 'custom' */
 export type OpenRule = 14 | 7 | 3 | 1 | 'custom'
@@ -55,7 +55,7 @@ export interface TemplateInput {
   title: string
   /** 첫 모임 일시 (ISO). 시각은 모든 회차에 같이 쓴다 */
   firstAt: string
-  repeat: Repeat
+  rule: RepeatRule
   /** 반복 종료일. 없으면 계속 반복 */
   endDate: string | null
   place: string
@@ -68,6 +68,8 @@ export interface TemplateInput {
   closeOffset: number
   guestAllowed: boolean
   guestInCapacity: boolean
+  /** 건너뛸 회차 날짜. 저장할 때는 이미 건너뛴 날짜에 더한다 */
+  skips?: string[]
 }
 
 export interface Template extends TemplateInput {
@@ -145,8 +147,13 @@ function intervalMs(v: string): number {
 }
 
 function toTemplate(r: any): Template {
+  // 예전에 만든 정기 모임은 요일과 몇째 주가 비어 있고, 첫 모임 날짜의 것을 쓴다
+  const rule: RepeatRule = {
+    repeat: r.repeat === 'biweekly' ? 'weekly' : r.repeat, every: r.repeat === 'biweekly' ? 2 : r.repeat_every ?? 1,
+    weekdays: r.weekdays ?? [], nths: r.nths ?? [],
+  }
   return {
-    id: r.id, clubId: r.club_id, title: r.title, firstAt: r.first_at, repeat: r.repeat, endDate: r.end_date, place: r.place,
+    id: r.id, clubId: r.club_id, title: r.title, firstAt: r.first_at, rule: withFirstDate(rule, kstParts(r.first_at).date), endDate: r.end_date, place: r.place,
     capacity: r.capacity, minPeople: r.min_people, openRule: asRule<OpenRule>(r.open_rule), openOffset: intervalMs(r.open_offset),
     closeRule: asRule<CloseRule>(r.close_rule), closeOffset: intervalMs(r.close_offset), guestAllowed: r.guest_allowed,
     guestInCapacity: r.guest_in_capacity, skips: r.skips ?? [],
@@ -161,9 +168,12 @@ const meetingPayload = (m: MeetingInput) => ({
 })
 
 const templatePayload = (t: TemplateInput) => ({
-  title: t.title, first_at: t.firstAt, repeat: t.repeat, end_date: t.endDate, place: t.place, capacity: t.capacity,
+  title: t.title, first_at: t.firstAt, repeat_every: t.rule.every,
+  // 격주는 예전 이름으로 보낸다. 새 칸을 모르는 서버에서도 매주로 바뀌지 않는다
+  repeat: t.rule.repeat === 'weekly' && t.rule.every === 2 ? 'biweekly' : t.rule.repeat,
+  weekdays: t.rule.weekdays, nths: t.rule.nths, end_date: t.endDate, place: t.place, capacity: t.capacity,
   min_people: t.minPeople, open_rule: String(t.openRule), open_offset_ms: t.openOffset, close_rule: String(t.closeRule),
-  close_offset_ms: t.closeOffset, guest_allowed: t.guestAllowed, guest_in_capacity: t.guestInCapacity,
+  close_offset_ms: t.closeOffset, skips: t.skips ?? [], guest_allowed: t.guestAllowed, guest_in_capacity: t.guestInCapacity,
 })
 
 /** 정기 모임의 그 회차 일시 */
@@ -227,7 +237,7 @@ export function MeetingsProvider({ children }: { children: ReactNode }) {
       getTemplate: (id) => templates.find((t) => t.id === id) ?? null,
       upcomingOf: (t, count) => {
         // 오늘 모임이 이미 끝났으면 빼고 count개를 채우려고 하나 더 구한다
-        const dates = upcomingDates(kstParts(t.firstAt).date, t.repeat, t.endDate, todayKst(now), count + 1)
+        const dates = upcomingDates(kstParts(t.firstAt).date, t.rule, t.endDate, todayKst(now), count + 1)
         return dates
           .map((date) => {
             const meeting = meetings.find((m) => m.templateId === t.id && m.occurrence === date) ?? null

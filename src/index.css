@@ -902,6 +902,37 @@ a.btn { text-decoration: none; }
   background: #fff; color: var(--color-text); font-size: 17px;
 }
 .regular-box .alert strong { font-size: 15px; line-height: 1.5; }
+.chips--three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.chips--three button { padding: 0 4px; white-space: nowrap; }
+.chips--two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chips--two button { padding: 0 4px; font-size: 15px; white-space: nowrap; }
+.overlap .occ-list { margin-top: 4px; }
+.overlap .occ { border-color: var(--color-accent-2-500); }
+.overlap .sm-btn:not(.sm-btn--dark) { background: #fff; }
+.pick-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.pick-row--nth { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pick-row button {
+  min-height: 44px; padding: 0; border-radius: 10px; border: 1.5px solid var(--color-neutral-400);
+  background: #fff; font-size: 16px; font-weight: 700; cursor: pointer;
+}
+.pick-row button:not(.wd-sat, .wd-sun) { color: var(--color-text); }
+.pick-row--nth button { font-size: 15px; }
+.pick-row button[aria-pressed='true'] { border-color: var(--color-accent-600); background: var(--color-accent-600); color: #fff; }
+.pick-row button:disabled { cursor: default; }
+.next-dates { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 0; padding: 0; }
+.next-dates li { padding: 1px 8px; border-radius: 7px; background: #fff; font-size: 14px; font-weight: 700; }
+.datetime--even { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+.field select {
+  min-height: 52px; min-width: 0; padding: 0 32px 0 12px; border-radius: 12px; border: 1.5px solid var(--color-neutral-400);
+  color: var(--color-text); font: inherit; font-size: 17px; appearance: none;
+  background: #fff right 10px center / 18px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235c6754' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+/* 아주 좁은 휴대폰에서 글자가 잘리지 않게 한다 */
+@media (max-width: 359px) {
+  .regular-box .chips--three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pick-row--nth button { font-size: 13px; }
+  .datetime--even select { padding: 0 24px 0 8px; background-position: right 5px center; font-size: 15px; }
+}
 .template { gap: 6px; padding: 18px; }
 .template-title { font-size: 20px; }
 .template-repeat { font-size: 16px; font-weight: 700; color: var(--color-accent-800); }

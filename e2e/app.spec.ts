@@ -206,7 +206,7 @@ test.describe.serial('모여라켓', () => {
     await admin.getByLabel('제목').fill('토요 정기')
     await admin.getByLabel('모임 날짜').fill(kstDate(3))
     await admin.getByLabel('모임 시각').fill('07:00')
-    await expect(admin.locator('.regular-box .alert')).toContainText('바로 열려요')
+    await expect(admin.locator('.regular-box .alert--info')).toContainText('바로 열려요')
     await admin.getByRole('button', { name: '정기 모임 등록' }).click()
     await expect(admin.getByRole('status')).toHaveText('정기 모임을 등록했어요')
     const rows = admin.locator('.occ')

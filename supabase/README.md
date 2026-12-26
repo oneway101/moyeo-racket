@@ -10,6 +10,7 @@
   - `0006_meeting_moved.sql`: 투표가 열린 모임의 일시를 바꾸면 회원에게 알리기
   - `0007_notes_comments.sql`: 모임의 공지와 댓글
   - `0008_share.sql`: 공유 미리보기. 로그인하지 않은 사람이 읽을 수 있는 모임 정보
+  - `0009_recurring_rules.sql`: 정기 모임의 여러 요일, 3·4주마다, 매월 여러 주. 투표 시작을 모임 28일 전까지
 - `functions/send-push/`: 모은 알림을 휴대폰으로 보내는 함수. 1분마다 도는 예약 작업이 보낼 알림이 있을 때 부른다.
   비밀 키(VAPID_PRIVATE_KEY)와 확인용 비밀 값(DISPATCH_SECRET)은 Supabase 비밀 저장소에만 있고, 확인용 비밀 값은 데이터베이스 vault에도 같은 값이 있다.
 - `tests/push_test.sql`: 알림이 언제 누구에게 쌓이는지 시험한다.
