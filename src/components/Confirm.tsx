@@ -7,6 +7,8 @@ interface Props {
   /** 확인 버튼 글자. 없으면 닫기 버튼만 보인다 */
   action?: string
   actionDisabled?: boolean
+  /** 지우거나 닫는 조치가 아니면 빨간 버튼 대신 초록 버튼을 쓴다 */
+  safe?: boolean
   cancelLabel?: string
   onConfirm?: () => void
   onCancel: () => void
@@ -14,7 +16,7 @@ interface Props {
 }
 
 /** 되돌릴 수 없는 조치 앞에서 한 번 더 묻는 창 */
-export function Confirm({ title, points, action, actionDisabled, cancelLabel, onConfirm, onCancel, children }: Props) {
+export function Confirm({ title, points, action, actionDisabled, safe, cancelLabel, onConfirm, onCancel, children }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
     window.addEventListener('keydown', onKey)
@@ -38,7 +40,7 @@ export function Confirm({ title, points, action, actionDisabled, cancelLabel, on
             {cancelLabel ?? (action ? '취소' : '닫기')}
           </button>
           {action && (
-            <button className="btn btn--danger" onClick={onConfirm} disabled={actionDisabled}>
+            <button className={safe ? 'btn btn--primary' : 'btn btn--danger'} onClick={onConfirm} disabled={actionDisabled}>
               {action}
             </button>
           )}

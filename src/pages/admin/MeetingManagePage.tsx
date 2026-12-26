@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Confirm } from '../../components/Confirm'
 import { MeetingNoticeEditor } from '../../components/MeetingNotice'
 import { MeetingTicket } from '../../components/MeetingTicket'
@@ -32,7 +32,17 @@ export function MeetingManagePage() {
   const { getMeeting, getTemplate, now, closeNow, deleteMeeting, stopTemplate, loading } = useMeetings()
   const { rosterOf, adminCancel, processClose } = useVotes()
   const navigate = useNavigate()
+  const location = useLocation()
   const [toast, say] = useToast()
+  // 모임 정보를 고치고 돌아왔을 때의 안내. 새로고침하면 다시 나오지 않게 지운다
+  const arrived = (location.state as { toast?: string } | null)?.toast
+  useEffect(() => {
+    if (!arrived) return
+    say(arrived)
+    // 긴 입력 화면 아래에서 저장하고 오면 안내가 화면 밖에 있다
+    window.scrollTo(0, 0)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [arrived, say, navigate, location.pathname])
   const [menuOpen, setMenuOpen] = useState(false)
   const [picked, setPicked] = useState<Picked | null>(null)
   const [dialog, setDialog] = useState<'cancel' | 'closeNow' | 'delete' | null>(null)
