@@ -135,10 +135,6 @@ export function MyInfoPage() {
             </span>
             {chevron}
           </Link>
-          <button className="link-row link-row--danger" onClick={() => setLeaving(true)}>
-            <span><strong>이 클럽 나가기</strong></span>
-            {chevron}
-          </button>
         </div>
 
         <button
@@ -152,6 +148,8 @@ export function MyInfoPage() {
           로그아웃
         </button>
         <p className="hint center">로그아웃하면 이 기기의 알림도 꺼져요</p>
+        {/* 실수로 누르지 않게 맨 아래에 작게 둔다 */}
+        <button className="leave-btn" onClick={() => setLeaving(true)}>이 클럽 나가기</button>
       </div>
 
       {nick !== null && (
