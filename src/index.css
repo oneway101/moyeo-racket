@@ -565,10 +565,13 @@ a.btn { text-decoration: none; }
 .month-day--attend strong {
   background: center / 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'%3E%3CclipPath id='c'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3C/clipPath%3E%3Ccircle cx='36' cy='36' r='35' fill='%23cbe034'/%3E%3Cg clip-path='url(%23c)' fill='none' stroke='%23fff' stroke-width='5.5'%3E%3Cpath transform='rotate(-59 36 36)' d='M2 2Q36 28 70 2M2 70Q36 44 70 70'/%3E%3C/g%3E%3C/svg%3E");
 }
-.month-day--needs .month-count { padding: 0 3px; border-radius: 3px; background: linear-gradient(transparent 40%, #cfe9d5 40%); }
+/* 투표할 모임이 남은 날은 인원 글자에 형광펜을 긋는다. 고른 날의 진초록 칸에서도 글자는 진하게 쓴다 */
+.month-day--needs .month-count {
+  padding: 0 5px; color: var(--color-text);
+  background: center / 100% 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 20' preserveAspectRatio='none'%3E%3Cpath fill='%23cfe9d5' d='M2.5 4.2Q20 2.2 38 2.4T58.6 1.2L57.6 6.5 59.4 10 57.4 15.8Q40 17.2 24 17.4T.8 19L2 14 .4 9.6Z'/%3E%3Cpath fill='%23bfe2c8' d='M1.4 12.4Q20 10.8 38 11T58.4 10L57.4 15.8Q40 17.2 24 17.4T.8 19L2 14Z'/%3E%3C/svg%3E");
+}
+.month-day--needs .month-count--many { padding: 0 3px; }
 .month-day--on { background: var(--color-accent-600); color: #fff; }
-/* 진초록 칸에서는 흰 글자가 잘 보이도록 밑줄로 긋는다 */
-.month-day--on.month-day--needs .month-count { border-radius: 0; background: linear-gradient(transparent 86%, #cfe9d5 86%); }
 .month-day--on.month-day--attend strong { color: var(--color-text); }
 
 .month-group { display: flex; flex-direction: column; gap: 12px; }
@@ -635,7 +638,8 @@ a.btn { text-decoration: none; }
   .home { padding: 0 14px; }
   .need-banner { gap: 6px; padding: 0 6px 0 10px; font-size: 14px; letter-spacing: -0.3px; }
   .month-count--many { font-size: 13px; letter-spacing: -0.6px; }
-  .month-day--needs .month-count { padding: 0 1px; }
+  .month-day--needs .month-count { padding: 0 3px; }
+  .month-day--needs .month-count--many { padding: 0 1px; }
   .day-card { grid-template-columns: 72px minmax(0, 1fr); }
   .day-date { font-size: 18px; }
   .day-date strong { font-size: 32px; }
