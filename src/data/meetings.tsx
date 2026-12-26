@@ -160,7 +160,9 @@ const meetingPayload = (m: MeetingInput) => ({
 })
 
 const templatePayload = (t: TemplateInput) => ({
-  title: t.title, first_at: t.firstAt, repeat: t.rule.repeat, repeat_every: t.rule.every,
+  title: t.title, first_at: t.firstAt, repeat_every: t.rule.every,
+  // 격주는 예전 이름으로 보낸다. 새 칸을 모르는 서버에서도 매주로 바뀌지 않는다
+  repeat: t.rule.repeat === 'weekly' && t.rule.every === 2 ? 'biweekly' : t.rule.repeat,
   weekdays: t.rule.weekdays, nths: t.rule.nths, end_date: t.endDate, place: t.place, capacity: t.capacity,
   min_people: t.minPeople, open_rule: String(t.openRule), open_offset_ms: t.openOffset, close_rule: String(t.closeRule),
   close_offset_ms: t.closeOffset, guest_allowed: t.guestAllowed, guest_in_capacity: t.guestInCapacity,
