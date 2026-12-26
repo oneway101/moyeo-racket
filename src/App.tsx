@@ -5,11 +5,13 @@ import { ClubsProvider, useClubs } from './data/clubs'
 import { MeetingsProvider } from './data/meetings'
 import { VotesProvider } from './data/votes'
 import { NotifyProvider } from './data/notify'
+import { meetingIdOf } from './data/share'
 import { FirstVisitGuide } from './components/FirstVisitGuide'
 import { ErrorToast } from './components/ErrorToast'
 import { Splash } from './components/Splash'
 import { AdminPage } from './pages/AdminPage'
 import { HomePage } from './pages/HomePage'
+import { LinkedMeetingPage } from './pages/LinkedMeetingPage'
 import { LoginPage } from './pages/LoginPage'
 import { MeetingDetailPage } from './pages/MeetingDetailPage'
 import { MyInfoPage } from './pages/MyInfoPage'
@@ -38,6 +40,9 @@ function Screens() {
   if (loading) return <Splash />
 
   const entry = isClubEntryPath(pathname)
+  // 공유 링크로 처음 온 사람에게는 어느 클럽의 어떤 모임인지 먼저 보여준다
+  const linkedId = meetingIdOf(pathname)
+  if (!current && linkedId) return <main className="app-main app-main--entry"><LinkedMeetingPage id={linkedId} /></main>
   // 가입이 승인된 클럽이 없으면 클럽 화면으로 보낸다
   if (!current && !entry) return <Navigate to={myClubs.length > 0 ? '/clubs' : '/clubs/enter'} replace />
 

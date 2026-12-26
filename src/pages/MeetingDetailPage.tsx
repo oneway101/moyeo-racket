@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { MeetingTicket } from '../components/MeetingTicket'
 import { MemberName } from '../components/MemberName'
+import { ShareButton } from '../components/ShareButton'
 import { Splash } from '../components/Splash'
+import { useToast } from '../components/useToast'
 import { useClubs, displayName } from '../data/clubs'
 import { useMeetings } from '../data/meetings'
 import { GUEST_NAME_MAX } from '../data/roster'
 import { lateDefault, needsWide, useVotes, type Row } from '../data/votes'
+import { LinkedMeetingPage } from './LinkedMeetingPage'
 
 const check = (
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -45,6 +48,7 @@ export function MeetingDetailPage() {
   const [guestDraft, setGuestDraft] = useState('')
   // 참석을 누르면 도장이 찍힌다. 화면을 새로 열었을 때는 이미 찍혀 있는 모습으로 보인다
   const [stamping, setStamping] = useState(false)
+  const [toast, say] = useToast()
   const meeting = id ? getMeeting(id) : null
   const attending = !!meeting && rosterOf(meeting).place.state === 'attend'
 
@@ -61,6 +65,7 @@ export function MeetingDetailPage() {
   }, [stamping, attending])
 
   if (loading) return <Splash />
+  if (id && !meeting) return <LinkedMeetingPage id={id} />
   // 시작 전 모임은 회원에게 보이지 않는다. 운영진은 관리 화면의 "회원 화면으로 보기"로 미리 볼 수 있다
   if (!meeting || (meeting.status === 'ready' && current?.role !== 'admin')) return <Navigate to="/" replace />
 
@@ -91,9 +96,12 @@ export function MeetingDetailPage() {
               <path d="m15 18-6-6 6-6" />
             </svg>
           </button>
-          {current?.role === 'admin' && (
-            <Link to={`/admin/meetings/${meeting.id}`} className="detail-admin">이 모임 관리</Link>
-          )}
+          <div className="detail-actions">
+            {!ready && <ShareButton meeting={meeting} say={say} />}
+            {current?.role === 'admin' && (
+              <Link to={`/admin/meetings/${meeting.id}`} className="detail-admin">이 모임 관리</Link>
+            )}
+          </div>
         </div>
         <div className="detail-title">
           <span className="phase">{phase}</span>
@@ -102,6 +110,8 @@ export function MeetingDetailPage() {
       </header>
 
       <MeetingTicket meeting={meeting} roster={roster} now={now} mine stamping={stamping} />
+
+      {toast && <div role="status" className="alert alert--ok toast">{toast}</div>}
 
       <div className="section detail">
         {roster.canceled && (

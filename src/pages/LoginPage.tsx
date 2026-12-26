@@ -1,6 +1,9 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { EntryLayout } from '../components/EntryLayout'
+import { SharedTicket } from '../components/SharedTicket'
 import { NAME_MAX, useAuth } from '../data/auth'
+import { meetingIdOf, useSharedMeeting } from '../data/share'
 
 type Step = 'start' | 'loading' | 'name'
 
@@ -16,6 +19,9 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [name, setName] = useState('')
+
+  // 공유 링크로 왔으면 어떤 모임인지 로그인 전에 보여준다. 로그인하면 그 모임 화면으로 이어진다
+  const shared = useSharedMeeting(meetingIdOf(useLocation().pathname))
 
   const step: Step = busy ? 'loading' : account ? 'name' : 'start'
   const nameOk = name.trim().length > 0
@@ -33,9 +39,14 @@ export function LoginPage() {
   }
 
   return (
-    <EntryLayout kicker="모여라켓" title={TITLES[step]} size={step === 'start' ? 'tall' : 'normal'}>
+    <EntryLayout
+      kicker={shared?.clubName ?? '모여라켓'}
+      title={step === 'start' && shared ? '로그인하고\n참석을 알려 주세요' : TITLES[step]}
+      size={step === 'start' && !shared ? 'tall' : 'normal'}
+    >
       {step === 'start' && (
         <>
+          {shared && <SharedTicket meeting={shared} />}
           {failed && (
             <div role="alert" className="alert alert--error">
               <strong>로그인하지 못했어요</strong>

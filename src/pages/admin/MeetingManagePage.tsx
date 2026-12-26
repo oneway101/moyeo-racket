@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Confirm } from '../../components/Confirm'
 import { MeetingTicket } from '../../components/MeetingTicket'
 import { MemberName } from '../../components/MemberName'
+import { ShareButton } from '../../components/ShareButton'
 import { Sheet } from '../../components/Sheet'
 import { Splash } from '../../components/Splash'
 import { useToast } from '../../components/useToast'
@@ -80,11 +81,14 @@ export function MeetingManagePage() {
               <path d="m15 18-6-6 6-6" />
             </svg>
           </button>
-          <button className="more-btn" aria-label="더보기" aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
-            </svg>
-          </button>
+          <div className="detail-actions">
+            {status !== 'ready' && <ShareButton meeting={meeting} say={say} />}
+            <button className="more-btn" aria-label="더보기" aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+              </svg>
+            </button>
+          </div>
         </div>
         <div className="detail-title">
           <span className="pills">
