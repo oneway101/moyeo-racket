@@ -18,10 +18,10 @@ test.describe.serial('모여라켓', () => {
     m2 = await openAs(browser, 'member2', baseURL!)
   })
 
-  /** 홈의 리스트에서 그 모임을 찾아 연다 */
+  /** 홈의 목록에서 그 모임을 찾아 연다 */
   async function openMeeting(p: Page, title: string) {
     await p.goto('/')
-    await p.getByRole('tab', { name: '리스트' }).click()
+    await p.getByRole('tab', { name: '목록' }).click()
     await p.locator('.vote-card', { hasText: title }).click()
     await expect(p.locator('.roster')).toBeVisible()
   }

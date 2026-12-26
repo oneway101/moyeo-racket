@@ -14,7 +14,7 @@ import { myStatusOf } from '../data/status'
 import { WEEKDAYS_MON, addDate, addMonths, dateParts, daysInMonth, kstParts, todayKst, weekdayMon } from '../data/time'
 
 type View = 'month' | 'list'
-const VIEWS: { view: View; label: string }[] = [{ view: 'month', label: '월간' }, { view: 'list', label: '리스트' }]
+const VIEWS: { view: View; label: string }[] = [{ view: 'month', label: '달력' }, { view: 'list', label: '목록' }]
 
 const chevron = (d: string, size = 22) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -38,7 +38,7 @@ const groupByMonth = (dates: string[]): [string, string[]][] => {
   return [...groups]
 }
 
-/** 홈. 월간 달력이나 날짜 순 리스트로 모임과 내 상태를 보여준다 */
+/** 홈. 한 달 달력이나 날짜 순 목록으로 모임과 내 상태를 보여준다 */
 export function HomePage() {
   const { account } = useAuth()
   const { current, myClubs, switchClub } = useClubs()
@@ -50,7 +50,7 @@ export function HomePage() {
   const today = todayKst(now)
   const [savedView, setView] = usePersisted<View>('moyeo.home.view', 'month')
   const [sel, setSel] = usePersisted<string>('moyeo.home.date', today)
-  // 예전에 있던 일간, 주간을 기억하고 있으면 월간으로 연다
+  // 예전에 있던 일간, 주간을 기억하고 있으면 달력으로 연다
   const view: View = savedView === 'list' ? 'list' : 'month'
 
   if (!current) return null
