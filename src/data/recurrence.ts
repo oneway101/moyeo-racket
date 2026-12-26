@@ -99,11 +99,17 @@ export function dateOfCount(firstDate: string, rule: RepeatRule, count: number):
   return upcomingDates(firstDate, rule, null, firstDate, count)[count - 1]
 }
 
+/** 모임 당일에 "모임 몇 분 전"으로 고를 수 있는 값 */
+export const MINUTES_BEFORE = [10, 30, 60, 120, 180, 360]
+
+export const minutesLabel = (minutes: number) => (minutes < 60 ? `${minutes}분` : `${minutes / 60}시간`)
+
 /** 모임 시각보다 얼마나 앞서 열리고 닫히는지를 "모임 7일 전 같은 시각", "모임 2일 전 20:00"처럼 말한다 */
 export function offsetText(meetingIso: string, offsetMs: number): string {
   const at = kstParts(meetingIso)
   const point = kstParts(new Date(new Date(meetingIso).getTime() - offsetMs).toISOString())
   const days = Math.round((Date.parse(`${at.date}T00:00:00Z`) - Date.parse(`${point.date}T00:00:00Z`)) / 86_400_000)
+  if (days === 0 && MINUTES_BEFORE.includes(offsetMs / 60_000)) return `모임 ${minutesLabel(offsetMs / 60_000)} 전`
   const dayText = days === 0 ? '모임 당일' : days === 1 ? '모임 하루 전' : days === 14 ? '모임 2주 전' : `모임 ${days}일 전`
   return point.time === at.time ? `${dayText} 같은 시각` : `${dayText} ${point.time}`
 }

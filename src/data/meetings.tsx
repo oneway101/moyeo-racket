@@ -68,6 +68,8 @@ export interface TemplateInput {
   closeOffset: number
   guestAllowed: boolean
   guestInCapacity: boolean
+  /** 건너뛸 회차 날짜. 저장할 때는 이미 건너뛴 날짜에 더한다 */
+  skips?: string[]
 }
 
 export interface Template extends TemplateInput {
@@ -171,7 +173,7 @@ const templatePayload = (t: TemplateInput) => ({
   repeat: t.rule.repeat === 'weekly' && t.rule.every === 2 ? 'biweekly' : t.rule.repeat,
   weekdays: t.rule.weekdays, nths: t.rule.nths, end_date: t.endDate, place: t.place, capacity: t.capacity,
   min_people: t.minPeople, open_rule: String(t.openRule), open_offset_ms: t.openOffset, close_rule: String(t.closeRule),
-  close_offset_ms: t.closeOffset, guest_allowed: t.guestAllowed, guest_in_capacity: t.guestInCapacity,
+  close_offset_ms: t.closeOffset, skips: t.skips ?? [], guest_allowed: t.guestAllowed, guest_in_capacity: t.guestInCapacity,
 })
 
 /** 정기 모임의 그 회차 일시 */

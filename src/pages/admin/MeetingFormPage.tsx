@@ -8,10 +8,10 @@ import {
   type CloseRule, type Meeting, type OpenRule, type Template,
 } from '../../data/meetings'
 import { dateOfCount, offsetText, repeatLabel, upcomingDates, withFirstDate, type RepeatRule } from '../../data/recurrence'
-import { addDays, formatKst, kstParts, kstToIso, todayKst } from '../../data/time'
+import { addDate, addDays, formatKst, kstParts, kstToIso, todayKst } from '../../data/time'
 import { useVotes } from '../../data/votes'
-import { EndField, NextDates, RepeatFields, VoteTimeField } from './RegularFields'
-import { offsetOf, ruleOf, voteTimeOf, type EndMode, type VoteTime } from './voteTime'
+import { EndField, LeftOpen, NextDates, Overlaps, RepeatFields, VoteTimeField, type Overlap } from './RegularFields'
+import { CLOSE_PICKS, offsetOf, OPEN_PICKS, quickPicks, ruleOf, voteTimeOf, type EndMode, type VoteTime } from './voteTime'
 
 const OPEN_OPTIONS: { rule: OpenRule; label: string }[] = [
   { rule: 14, label: '2주 전' }, { rule: 7, label: '7일 전' }, { rule: 3, label: '3일 전' },
@@ -21,6 +21,9 @@ const CLOSE_OPTIONS: { rule: CloseRule; label: string }[] = [
   { rule: 1, label: '하루 전' }, { rule: 3, label: '3일 전' }, { rule: 5, label: '5일 전' },
   { rule: 'custom', label: '직접 선택' },
 ]
+
+/** 다른 모임과 겹치는지 며칠 앞까지 볼지 */
+const OVERLAP_DAYS = 56
 
 interface Form {
   title: string
@@ -47,6 +50,9 @@ interface Form {
   /** 정기 모임의 투표 시작과 마감 */
   openTimeOf: VoteTime
   closeTimeOf: VoteTime
+  /** 다른 모임과 겹쳐서 건너뛸 날짜와, 새 조건에 맞지 않아 지울 모임 id */
+  skips: string[]
+  drops: string[]
 }
 
 /** 정기 모임 설정을 첫 회차 모임처럼 펼쳐서 같은 입력 칸에 넣는다 */
@@ -70,7 +76,7 @@ function extraRule(t: Template): RepeatRule {
 function initialForm(m: Meeting | null, t: Template | null, regular: boolean): Form {
   const extra = {
     regular: !!t || regular, rule: t ? extraRule(t) : { repeat: 'weekly' as const, every: 1, weekdays: [], nths: [] },
-    endMode: (t?.endDate ? 'date' : 'none') as EndMode, endDate: t?.endDate ?? '', endCount: '10',
+    endMode: (t?.endDate ? 'date' : 'none') as EndMode, endDate: t?.endDate ?? '', endCount: '10', skips: [], drops: [],
     openTimeOf: t ? voteTimeOf(t.firstAt, t.openOffset) : { days: 7, at: 'same' },
     closeTimeOf: t ? voteTimeOf(t.firstAt, t.closeOffset) : { days: 1, at: 'same' },
   }
@@ -137,7 +143,7 @@ export function MeetingFormPage() {
 function MeetingForm() {
   const { id, tid } = useParams()
   const [params] = useSearchParams()
-  const { getMeeting, createMeeting, updateMeeting, getTemplate, createTemplate, updateTemplate, now } = useMeetings()
+  const { meetings, templates, upcomingOf, deleteMeeting, getMeeting, createMeeting, updateMeeting, getTemplate, createTemplate, updateTemplate, now } = useMeetings()
   const { rosterOf } = useVotes()
   const navigate = useNavigate()
   const editing = id ? getMeeting(id) : null
@@ -191,6 +197,37 @@ function MeetingForm() {
   const endDate =
     f.endMode === 'date' ? f.endDate || null
     : f.endMode === 'count' && f.date && f.endCount ? dateOfCount(f.date, f.rule, Number(f.endCount)) : null
+
+  // 다른 모임과 같은 날인 회차. 이미 만들어졌거나 건너뛰기로 한 회차는 뺀다
+  const overlaps: Overlap[] = []
+  const leftOpen: { id: string; date: string; time: string; attend: number }[] = []
+  if (f.regular && f.date) {
+    const today = todayKst(now)
+    const until = addDate(f.date > today ? f.date : today, OVERLAP_DAYS)
+    const others = new Map<string, string[]>()
+    const add = (iso: string, title: string) => {
+      const p = kstParts(iso)
+      others.set(p.date, [...(others.get(p.date) ?? []), `${title} ${p.time}`])
+    }
+    for (const m of meetings) if (t(m.at) > now && (!template || m.templateId !== template.id)) add(m.at, m.title)
+    for (const other of templates) {
+      if (other.id === template?.id) continue
+      for (const o of upcomingOf(other, OVERLAP_DAYS)) if (!o.skipped && !o.meeting && o.date <= until) add(o.at, other.title)
+    }
+    const mine = template ? meetings.filter((m) => m.templateId === template.id && m.occurrence) : []
+    for (const date of upcomingDates(f.date, f.rule, endDate, today, OVERLAP_DAYS)) {
+      const list = others.get(date)
+      if (date <= until && list && !template?.skips.includes(date) && !mine.some((m) => m.occurrence === date)) overlaps.push({ date, others: list })
+    }
+    for (const m of mine) {
+      if (t(m.at) <= now || upcomingDates(f.date, f.rule, endDate, m.occurrence!, 1)[0] === m.occurrence) continue
+      const p = kstParts(m.at)
+      leftOpen.push({ id: m.id, date: p.date, time: p.time, attend: rosterOf(m).attendCount })
+    }
+  }
+  const openPicks = quickPicks(meetings.map((m) => voteTimeOf(m.at, t(m.at) - t(m.opensAt))), OPEN_PICKS)
+  const closePicks = quickPicks(meetings.map((m) => voteTimeOf(m.at, t(m.at) - t(m.closesAt))), CLOSE_PICKS)
+
   let regSummary = ''
   let regNext = ''
   if (f.regular && at && opensAt && closesAt && !timeError) {
@@ -233,8 +270,11 @@ function MeetingForm() {
         openRule: ruleOf<OpenRule>(f.openTimeOf, [14, 7, 3, 1]), openOffset: t(at) - t(opensAt),
         closeRule: ruleOf<CloseRule>(f.closeTimeOf, [1, 3, 5]), closeOffset: t(at) - t(closesAt),
         guestAllowed: f.guestOn, guestInCapacity: guestCapOn,
+        skips: overlaps.map((o) => o.date).filter((d) => f.skips.includes(d)),
       }
       const saved = template ? await updateTemplate(template.id, regularInput) : await createTemplate(regularInput)
+      // 조건을 먼저 바꾼 뒤에 지워야 지운 회차가 다시 만들어지지 않는다
+      if (saved) for (const m of leftOpen) if (f.drops.includes(m.id)) await deleteMeeting(m.id)
       setBusy(false)
       if (saved) navigate('/admin/regular', { replace: true, state: { toast: template ? '정기 모임을 고쳤어요' : '정기 모임을 등록했어요' } })
       return
@@ -319,6 +359,8 @@ function MeetingForm() {
                   <NextDates dates={upcomingDates(f.date, f.rule, endDate, todayKst(now), 6)} />
                 </div>
               )}
+              <Overlaps list={overlaps} skips={f.skips} onChange={(skips) => set({ skips })} />
+              <LeftOpen list={leftOpen} drops={f.drops} onChange={(drops) => set({ drops })} />
             </div>
           )}
           <label className="field field--compact">
@@ -369,8 +411,8 @@ function MeetingForm() {
         <div className="card form-card">
           {f.regular ? (
             <>
-              <VoteTimeField label="투표 시작" value={f.openTimeOf} meetingTime={f.time} result={resultText(opensAt, '열려요')} onChange={(openTimeOf) => set({ openTimeOf })} />
-              <VoteTimeField label="투표 마감" value={f.closeTimeOf} meetingTime={f.time} result={resultText(closesAt, '마감돼요')} onChange={(closeTimeOf) => set({ closeTimeOf })} />
+              <VoteTimeField label="투표 시작" picks={openPicks} value={f.openTimeOf} meetingTime={f.time} result={resultText(opensAt, '열려요')} onChange={(openTimeOf) => set({ openTimeOf })} />
+              <VoteTimeField label="투표 마감" picks={closePicks} value={f.closeTimeOf} meetingTime={f.time} result={resultText(closesAt, '마감돼요')} onChange={(closeTimeOf) => set({ closeTimeOf })} />
             </>
           ) : (
             <>

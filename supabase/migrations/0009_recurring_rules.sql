@@ -61,6 +61,8 @@ declare
   -- 예전 화면은 아래 세 값을 보내지 않는다
   every_ int := coalesce((p->>'repeat_every')::int, 1);
   days int[] := case when jsonb_typeof(p->'weekdays') = 'array' then array(select v::int from jsonb_array_elements_text(p->'weekdays') v) end;
+  -- 다른 모임과 겹쳐서 건너뛰기로 한 날짜. 이미 건너뛴 날짜에 더한다
+  skips_ date[] := case when jsonb_typeof(p->'skips') = 'array' then array(select v::date from jsonb_array_elements_text(p->'skips') v) else '{}' end;
   nths_ int[] := case when jsonb_typeof(p->'nths') = 'array' then array(select v::int from jsonb_array_elements_text(p->'nths') v) end;
 begin
   if not is_admin(p_club) then perform fail('운영진만 할 수 있어요'); end if;
@@ -78,10 +80,10 @@ begin
   end if;
   if p_id is null then
     insert into templates (club_id, title, first_at, repeat, repeat_every, weekdays, nths, end_date, place, capacity, min_people,
-      open_rule, open_offset, close_rule, close_offset, guest_allowed, guest_in_capacity)
+      open_rule, open_offset, close_rule, close_offset, guest_allowed, guest_in_capacity, skips)
     values (p_club, btrim(p->>'title'), first_, p->>'repeat', every_, days, nths_, nullif(p->>'end_date', '')::date,
       coalesce(p->>'place', ''), cap, nullif(p->>'min_people', '')::int, p->>'open_rule', oo, p->>'close_rule', co,
-      coalesce((p->>'guest_allowed')::boolean, true), coalesce((p->>'guest_in_capacity')::boolean, false) and cap is not null)
+      coalesce((p->>'guest_allowed')::boolean, true), coalesce((p->>'guest_in_capacity')::boolean, false) and cap is not null, skips_)
     returning id into new_id;
   else
     -- 정기 모임을 고쳐도 이미 만들어진 모임은 바뀌지 않는다
@@ -90,7 +92,8 @@ begin
       place = coalesce(p->>'place', ''), capacity = cap, min_people = nullif(p->>'min_people', '')::int,
       open_rule = p->>'open_rule', open_offset = oo, close_rule = p->>'close_rule', close_offset = co,
       guest_allowed = coalesce((p->>'guest_allowed')::boolean, true),
-      guest_in_capacity = coalesce((p->>'guest_in_capacity')::boolean, false) and cap is not null
+      guest_in_capacity = coalesce((p->>'guest_in_capacity')::boolean, false) and cap is not null,
+      skips = array(select distinct unnest(skips || skips_))
     where id = p_id and club_id = p_club returning id into new_id;
   end if;
   -- 등록할 때 이미 투표가 열렸어야 하는 회차가 있으면 바로 만든다

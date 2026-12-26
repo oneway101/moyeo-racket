@@ -103,6 +103,8 @@ describe('열고 닫는 시점 문장', () => {
   })
   it('직접 고른 시각', () => {
     expect(offsetText(at, 2 * DAY + 11 * 3_600_000)).toBe('모임 3일 전 20:00')
-    expect(offsetText(at, 2 * 3_600_000)).toBe('모임 당일 05:00')
+    expect(offsetText(at, 1.5 * 3_600_000)).toBe('모임 당일 05:30')
+    expect(offsetText(at, 2 * 3_600_000)).toBe('모임 2시간 전')
+    expect(offsetText(at, 30 * 60_000)).toBe('모임 30분 전')
   })
 })

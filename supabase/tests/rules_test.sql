@@ -131,6 +131,13 @@ begin
   begin perform save_template(club, null, jsonb_build_object('title', '안 맞음', 'first_at', now() + interval '1 day', 'repeat', 'weekly',
     'weekdays', '[]'::jsonb, 'open_rule', '7', 'open_offset_ms', 7 * 86400000, 'close_rule', '1', 'close_offset_ms', 86400000)); log := log || 'FAIL template-first; ';
   exception when others then log := log || 'ok template-first-must-match; '; end;
+  -- 겹치는 날을 건너뛰고 등록하면 그 회차는 만들어지지 않고, 고칠 때도 남는다
+  tpl := save_template(club, null, jsonb_build_object('title', '건너뛰고 등록', 'first_at', now() + interval '3 days', 'repeat', 'weekly',
+    'skips', jsonb_build_array(((now() + interval '3 days') at time zone 'Asia/Seoul')::date),
+    'open_rule', '7', 'open_offset_ms', 7 * 86400000, 'close_rule', 'custom', 'close_offset_ms', 1800000));
+  perform save_template(club, tpl, jsonb_build_object('title', '건너뛰고 등록', 'first_at', now() + interval '3 days', 'repeat', 'weekly',
+    'open_rule', '7', 'open_offset_ms', 7 * 86400000, 'close_rule', 'custom', 'close_offset_ms', 1800000));
+  select count(*) into n from meetings where template_id = tpl; log := log || case when n = 0 then 'ok template-skips; ' else 'FAIL template-skips '||n||'; ' end;
   -- 예전에 만든 정기 모임은 새 칸이 비어 있어도 그대로 반복한다
   log := log || case when occurs_on('2026-12-05', '2026-11-21', 'biweekly', 1, null, null) and not occurs_on('2026-11-28', '2026-11-21', 'biweekly', 1, null, null)
     and occurs_on('2027-02-28', '2027-01-31', 'monthlyDate', 1, null, null) and occurs_on('2026-12-26', '2026-11-28', 'monthlyNth', 1, null, null)
