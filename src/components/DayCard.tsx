@@ -2,38 +2,45 @@ import { Link } from 'react-router-dom'
 import type { Meeting } from '../data/meetings'
 import { attendLine, myStatusOf } from '../data/status'
 import type { Roster } from '../data/votes'
-import { addDate, dateParts, kstParts, toneOf, todayKst } from '../data/time'
+import { DAY_MS, addDate, dateParts, formatSpan, kstParts, toneOf, todayKst } from '../data/time'
 import { AttendStamp } from './AttendStamp'
-import { TimeLeft } from './TimeLeft'
+import { PersonIcon } from './Icons'
 
 interface RowProps {
   meeting: Meeting
   roster: Roster
   now: number
-  /** 시각 앞에 붙는 "오늘", "내일" */
+  /** 시각 뒤에 붙는 "오늘", "내일" */
   tag: string | null
 }
 
-/** 모임 한 줄. 내 상태가 오른쪽 위에 보인다 */
+/** 모임 한 줄. 시작 시각을 가장 크게 적고, 내 상태가 오른쪽 위에 보인다 */
 function MeetingRow({ meeting: m, roster, now, tag }: RowProps) {
   const status = myStatusOf(m, roster)
   const open = m.status === 'open'
   const p = kstParts(m.at)
+  const left = new Date(m.closesAt).getTime() - now
+  // 남은 시간은 아직 투표하지 않았고 마감이 24시간 안쪽일 때만 알린다
+  const soon = status.kind === 'needs' && left < DAY_MS
 
   return (
     <span className={`vote-row vote-row--${status.kind}${open ? '' : ' vote-row--closed'}`}>
+      <span className="vote-time">{p.time}{tag && <small>{tag}</small>}</span>
       <span className="vote-title">{m.title}</span>
-      <span className="vote-meta">{tag && `${tag} `}{p.time}{m.place && ` · ${m.place}`}</span>
-      <span className="vote-foot">
-        <span>{attendLine(m, roster)}</span>
-        {open ? <TimeLeft closesAt={m.closesAt} now={now} /> : <span className="left">{roster.canceled ? '취소됨' : '마감'}</span>}
+      <span className="vote-end">
+        <span className="vote-place">{m.place}</span>
+        <span className="vote-people" role="img" aria-label={attendLine(m, roster)}>
+          <PersonIcon size={14} />
+          <b>{roster.attendCount}</b>{m.capacity ? `/${m.capacity}` : '명'}
+          {roster.wait.length > 0 && <span>대기 {roster.wait.length}</span>}
+        </span>
       </span>
       {status.kind === 'attend' ? (
         <AttendStamp text={status.text} date={`${p.month}.${p.day}`} closed={!open} />
       ) : (
-        <span className="vote-status">
+        <span className={soon ? 'vote-status left--soon' : 'vote-status'}>
           {status.kind === 'needs' && <i className="need-dot" />}
-          {status.text}
+          {soon ? `${formatSpan(left)} 안에 투표` : status.text}
         </span>
       )}
     </span>
@@ -61,7 +68,6 @@ export function DayCard({ date, meetings, rosterOf, now }: Props) {
     <span className={many ? 'day-date day-date--many' : 'day-date'}>
       <strong>{day}</strong>
       <span className={tone ? `wd-${tone}` : undefined}>{wd}요일</span>
-      {many && <span className="day-count">모임 {meetings.length}개</span>}
     </span>
   )
 
