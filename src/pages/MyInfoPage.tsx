@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Confirm } from '../components/Confirm'
 import { FixGuide } from '../components/FixGuide'
 import { Hero } from '../components/Hero'
 import { initialOf } from '../components/MemberName'
@@ -33,7 +32,7 @@ const chevron = (
 /** 내 정보. 이름과 역할, 이 클럽의 별명, 알림 설정, 내 클럽, 로그아웃 */
 export function MyInfoPage() {
   const { account, logout } = useAuth()
-  const { current, updateNick, soleAdmin, leaveClub } = useClubs()
+  const { current, updateNick } = useClubs()
   const { device, turnOn, turnOff, recheck, types, setType } = useNotify()
   const navigate = useNavigate()
   const [toast, say] = useToast()
@@ -41,7 +40,6 @@ export function MyInfoPage() {
   const [nick, setNick] = useState<string | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [leaving, setLeaving] = useState(false)
 
   if (!current || !account?.name) return null
   const name = account.name
@@ -148,8 +146,7 @@ export function MyInfoPage() {
           로그아웃
         </button>
         <p className="hint center">로그아웃하면 이 기기의 알림도 꺼져요</p>
-        {/* 실수로 누르지 않게 맨 아래에 작게 둔다 */}
-        <button className="leave-btn" onClick={() => setLeaving(true)}>이 클럽 나가기</button>
+        {current.role === 'member' && <p className="hint center">클럽 탈퇴는 운영진에게 요청해 주세요</p>}
       </div>
 
       {nick !== null && (
@@ -185,34 +182,6 @@ export function MyInfoPage() {
           onRecheck={() => {
             recheck()
             setGuideOpen(false)
-          }}
-        />
-      )}
-
-      {leaving && soleAdmin && (
-        <Confirm
-          title="지금은 나갈 수 없어요"
-          points={[
-            '이 클럽의 운영진이 나 혼자예요.',
-            '회원 관리에서 다른 회원을 운영진으로 지정한 뒤에 나갈 수 있어요.',
-            '클럽을 없애려면 관리의 클럽 설정에서 클럽을 삭제해 주세요.',
-          ]}
-          onCancel={() => setLeaving(false)}
-        />
-      )}
-      {leaving && !soleAdmin && (
-        <Confirm
-          title={`${current.name}에서 나갈까요?`}
-          points={[
-            '이 클럽의 모임과 명단을 볼 수 없게 돼요.',
-            '이미 한 투표와 게스트는 그대로 남아요. 빼려면 나가기 전에 취소해 주세요.',
-            '다시 들어오려면 초대 링크로 가입 신청을 하고 승인을 받아야 해요.',
-          ]}
-          action="나가기"
-          onCancel={() => setLeaving(false)}
-          onConfirm={async () => {
-            setLeaving(false)
-            if (await leaveClub()) navigate('/', { replace: true })
           }}
         />
       )}

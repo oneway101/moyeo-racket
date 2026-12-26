@@ -249,11 +249,10 @@ test.describe.serial('모여라켓', () => {
     await expect(m2.getByRole('heading', { name: /어느 클럽에/ })).toBeVisible()
   })
 
-  test('운영진이 혼자면 클럽을 나갈 수 없다', async () => {
-    await admin.goto('/me')
-    await admin.getByRole('button', { name: '이 클럽 나가기' }).click()
-    await expect(admin.locator('.dialog h2')).toHaveText('지금은 나갈 수 없어요')
-    await admin.locator('.dialog').getByRole('button', { name: '닫기' }).click()
+  test('회원은 스스로 나갈 수 없고, 탈퇴는 운영진에게 요청하도록 안내한다', async () => {
+    await m1.goto('/me')
+    await expect(m1.getByText('클럽 탈퇴는 운영진에게 요청해 주세요')).toBeVisible()
+    await expect(m1.getByRole('button', { name: /나가기|탈퇴/ })).toHaveCount(0)
   })
 
   test('초대 코드를 새로 만들면 예전 링크는 쓸 수 없다', async () => {

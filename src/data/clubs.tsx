@@ -81,10 +81,6 @@ interface ClubsValue {
   // 아래는 지금 보는 클럽에서 나에 대한 것
   /** 이 클럽에서 쓰는 별명을 바꾼다. 비우면 실명만 보인다 */
   updateNick: (nick: string) => Promise<boolean>
-  /** 운영진이 나 혼자라서 클럽을 나갈 수 없는지 */
-  soleAdmin: boolean
-  /** 지금 보는 클럽에서 나간다. 이미 한 투표와 게스트는 명단에 남는다 */
-  leaveClub: () => Promise<boolean>
 }
 
 const CURRENT_KEY = 'moyeo.currentClub'
@@ -273,12 +269,6 @@ export function ClubsProvider({ myId, myName, children }: { myId: string; myName
       },
 
       updateNick: (nick) => ok(call('set_my_nick', { p_club: club, p_nick: nick.trim().slice(0, NICK_MAX) })),
-      soleAdmin: current?.role === 'admin' && !members.some((m) => !m.isMe && m.role === 'admin'),
-      leaveClub: async () => {
-        const done = await ok(call('leave_club', { p_club: club }))
-        if (done) await loadMine()
-        return done
-      },
     }
   }, [mine, counts, clubRows, names, curId, loading, myId, myName, switchClub, loadMine])
 
