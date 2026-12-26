@@ -11,7 +11,7 @@ const chevron = (
     <path d="m9 18 6-6-6-6" />
   </svg>
 )
-const icon = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+const icon = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
 
 /** 관리 첫 화면. 운영진에게만 보인다. 지금 확인할 일이 먼저, 메뉴는 그다음 */
 export function AdminPage() {
@@ -27,19 +27,19 @@ export function AdminPage() {
 
   const menu = [
     {
-      to: '/admin/meetings', tone: 'lime', title: '모임 관리', note: `진행 중 ${open.length}개`,
+      to: '/admin/meetings', title: '모임 관리', note: `진행 중 ${open.length}개`,
       paths: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4" /><path d="M8 2v4" /><path d="M3 10h18" /></>,
     },
     {
-      to: '/admin/regular', tone: 'lime', title: '정기 모임', note: `${templates.length}개`,
+      to: '/admin/regular', title: '정기 모임', note: `${templates.length}개`,
       paths: <><path d="M17 2l4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></>,
     },
     {
-      to: '/admin/members', tone: 'green', title: '회원 관리', note: `${members.length}명`,
+      to: '/admin/members', title: '회원 관리', note: `${members.length}명`,
       paths: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>,
     },
     {
-      to: '/admin/club', tone: 'gray', title: '클럽 설정', note: '초대 링크',
+      to: '/admin/club', title: '클럽 설정', note: '초대 링크',
       paths: <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></>,
     },
   ]
@@ -83,7 +83,7 @@ export function AdminPage() {
         <div className="card menu-list">
           {menu.map((m) => (
             <Link key={m.to} to={m.to} className="menu-row">
-              <span className={`menu-icon menu-icon--${m.tone}`}><svg {...icon}>{m.paths}</svg></span>
+              <span className="menu-icon"><svg {...icon}>{m.paths}</svg></span>
               <strong>{m.title}</strong>
               <span>{m.note}</span>
               {chevron}

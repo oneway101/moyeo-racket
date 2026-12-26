@@ -80,24 +80,20 @@ export function MeetingDetailPage() {
   const count = meeting.capacity ? `${roster.attendCount}/${meeting.capacity}` : `${roster.attendCount}`
 
   const ready = meeting.status === 'ready'
-  const phase = roster.canceled ? '취소됨' : open ? '진행 중' : ready ? '시작 전' : '마감'
 
   return (
     <>
       <header className={open || ready ? 'hero hero--over detail-hero' : 'hero hero--dark hero--over detail-hero'}>
-        <div className="detail-top">
+        <div className="hero-title">
           <button className="hero-back" aria-label="홈으로" onClick={() => navigate('/')}>
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="m15 18-6-6 6-6" />
             </svg>
           </button>
+          <h1>{meeting.title}</h1>
           {current?.role === 'admin' && (
             <Link to={`/admin/meetings/${meeting.id}`} className="detail-admin">이 모임 관리</Link>
           )}
-        </div>
-        <div className="detail-title">
-          <span className="phase">{phase}</span>
-          <h1>{meeting.title}</h1>
         </div>
       </header>
 

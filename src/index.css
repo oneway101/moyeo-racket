@@ -51,7 +51,7 @@
   /* 머리띠의 테니스 코트 선. 머리띠 높이가 달라져도 오른쪽 아래에 맞춘다 */
   --court: right bottom no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='600' viewBox='0 -428 390 600' fill='none' stroke='%23fff' stroke-opacity='.14' stroke-width='3'%3E%3Cpath d='M250 -430V180M364 -430V180M250 84H400M307 84V180'/%3E%3C/svg%3E");
 
-  --nav-height: 70px;
+  --nav-height: 64px;
   --font-body: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
 }
 
@@ -95,30 +95,35 @@ button { -webkit-tap-highlight-color: transparent; }
 .hero {
   position: relative;
   overflow: hidden;
-  padding: calc(env(safe-area-inset-top) + 28px) 20px 22px;
+  padding: calc(env(safe-area-inset-top) + 24px) 20px 20px;
   background: var(--court) var(--color-accent-600);
   border-radius: 0 0 20px 20px;
   color: #fff;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 8px;
 }
 .hero--dark { background: var(--court) var(--color-neutral-900); }
 /* 바로 아래 카드가 걸쳐 놓일 자리 */
-.hero--over { padding-bottom: 76px; }
+.hero--over { padding-bottom: 56px; }
 .over-card {
-  position: relative; margin: -76px 20px 0; border: 2px solid var(--color-neutral-300); border-radius: 14px;
+  position: relative; margin: -58px 20px 0; border: 2px solid var(--color-neutral-300); border-radius: 14px;
   background: #fff; box-shadow: var(--shadow-md);
 }
-.hero h1 { position: relative; font-size: 30px; line-height: 1.25; min-width: 0; }
-.hero-title { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.hero h1 { position: relative; font-size: 25px; line-height: 1.25; min-width: 0; }
+.hero-title { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; }
 .hero-back {
-  flex: none; width: 48px; height: 48px; margin-left: -12px;
+  flex: none; width: 44px; height: 44px; margin-left: -12px;
   border-radius: 999px; border: none; background: transparent; color: #fff; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
 }
 .hero-back:hover { background: rgba(255, 255, 255, 0.14); }
-.hero-sub { position: relative; margin-top: -12px; font-size: 17px; font-weight: 700; color: var(--color-accent-2-300); }
+/* 제목 오른쪽 끝에 놓이는 클럽 이름 */
+.hero-sub {
+  flex: 1; min-width: 0; margin-left: 10px; text-align: right; font-size: 15px; font-weight: 600; color: rgba(255, 255, 255, 0.75);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hero-title:has(.hero-sub) h1 { flex: none; }
 
 /* 하단 메뉴 */
 .nav {
@@ -138,10 +143,13 @@ button { -webkit-tap-highlight-color: transparent; }
   z-index: 4;
 }
 .nav a {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  color: var(--color-neutral-700); font-size: 14px; text-decoration: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  color: var(--color-neutral-700); font-size: 13px; text-decoration: none;
 }
 .nav a.active { color: var(--color-accent-700); font-weight: 700; }
+/* 지금 보는 메뉴의 아이콘은 속을 채운다. 안쪽 선은 바탕색으로 바꿔 보이게 한다 */
+.nav a.active .icon-fill { fill: currentColor; }
+.nav a.active .icon-line { stroke: var(--color-neutral-100); }
 
 /* 공통 조각 */
 .section { display: flex; flex-direction: column; gap: 12px; padding: 0 20px; }
@@ -318,9 +326,11 @@ button { -webkit-tap-highlight-color: transparent; }
 .invite-box strong { font-size: 38px; letter-spacing: 0.18em; color: var(--color-accent-800); }
 .invite-box .invite-link { color: var(--color-neutral-800); word-break: break-all; user-select: all; }
 
-/* 홈 머리띠의 클럽 이름 */
+/* 홈 머리띠. 클럽 이름 아래에 달력, 목록 버튼이 한 줄을 다 쓴다 */
+.hero--home { padding-top: calc(env(safe-area-inset-top) + 14px); padding-bottom: 16px; }
+.hero--home h1 { font-size: 23px; }
 .club-switch {
-  display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 48px;
+  display: flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px;
   padding: 0 14px 0 0; border: none; border-radius: 999px;
   background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; text-align: left;
 }
@@ -371,10 +381,7 @@ button { -webkit-tap-highlight-color: transparent; }
 .menu-row strong { flex: 1; min-width: 0; font-size: 18px; }
 .menu-row > span:not(.menu-icon) { font-size: 15px; color: var(--color-neutral-700); }
 .menu-row > svg { flex: none; margin-left: -4px; }
-.menu-icon { flex: none; width: 42px; height: 42px; border-radius: 11px; display: flex; align-items: center; justify-content: center; }
-.menu-icon--lime { background: var(--color-accent-2-400); color: var(--color-accent-2-900); }
-.menu-icon--green { background: var(--color-accent-200); color: var(--color-accent-800); }
-.menu-icon--gray { background: var(--color-neutral-300); color: var(--color-neutral-900); }
+.menu-icon { flex: none; width: 42px; height: 42px; border-radius: 11px; display: flex; align-items: center; justify-content: center; background: var(--color-neutral-200); color: var(--color-accent-800); }
 
 .tabs { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: var(--color-accent-800); }
 .hero--dark .tabs { background: var(--color-dark-tab); }
@@ -592,19 +599,26 @@ a.btn { text-decoration: none; }
 .day-list .vote-card { color: inherit; text-decoration: none; }
 .day-list .vote-card + .vote-card { border-top: 1.5px solid var(--day-line); }
 .day-list .vote-card:focus-visible { outline-offset: -3px; }
+/* 홈에서는 테두리와 요일 색 바탕 없이 흰 카드로 보인다. 요일 색은 글자에만 쓴다 */
+.home .day-card { --day-bg: #fff; --day-line: var(--color-neutral-300); grid-template-columns: 72px minmax(0, 1fr); border: none; border-radius: 16px; }
+.home .day-date { border-right: none; font-size: 14px; font-weight: 600; }
+.home .day-date strong { font-size: 30px; }
+.home .day-count { font-size: 13px; }
 
-.vote-row { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 14px 14px; }
+.vote-row { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 13px 14px 13px 4px; }
 .vote-when { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 17px; font-weight: 700; color: var(--color-accent-800); }
 .vote-title { font-size: 18px; line-height: 1.35; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vote-row--attend .vote-title { padding-right: 56px; }
-.vote-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 15px; font-weight: 700; }
-.vote-count, .vote-left { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.vote-min { font-size: 14px; font-weight: 700; color: var(--color-neutral-700); }
-.vote-status { position: absolute; top: 11px; right: 14px; display: flex; align-items: center; gap: 6px; font-size: 16px; line-height: 24px; font-weight: 700; white-space: nowrap; }
+/* 오른쪽 위의 내 상태나 도장과 겹치지 않게 비켜 준다 */
+.vote-row .vote-title { padding-right: 84px; }
+.vote-row--attend .vote-title { padding-right: 62px; }
+.vote-meta { font-size: 15px; color: var(--color-neutral-700); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vote-row--attend .vote-meta { padding-right: 50px; }
+.vote-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 5px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.vote-status { position: absolute; top: 11px; right: 14px; display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 24px; font-weight: 700; white-space: nowrap; }
 .vote-row--wait .vote-status { color: #1f7a3d; }
-.vote-row--closed .vote-when, .vote-row--closed .vote-title { color: var(--color-neutral-800); }
+.vote-row--closed .vote-title { color: var(--color-neutral-800); }
 .vote-row--closed .vote-status { color: var(--color-neutral-700); }
-.vote-row--out, .vote-row--out .vote-when, .vote-row--out .vote-title, .vote-row--out .vote-status, .vote-row--out .left, .vote-row--out .vote-min { color: #6b7563; }
+.vote-row--out, .vote-row--out .vote-title, .vote-row--out .vote-meta, .vote-row--out .vote-status, .vote-row--out .left { color: #6b7563; }
 
 /* 참석 도장. 글자 뒤에 깔리고 카드 모서리에서 살짝 잘린다 */
 .stamp {
@@ -624,12 +638,10 @@ a.btn { text-decoration: none; }
   .day-card { grid-template-columns: 72px minmax(0, 1fr); }
   .day-date { font-size: 18px; }
   .day-date strong { font-size: 32px; }
-  .vote-row { padding-left: 11px; padding-right: 11px; }
-  .vote-status { right: 11px; font-size: 15px; }
+  .home .day-card { grid-template-columns: 60px minmax(0, 1fr); }
+  .vote-row { padding-right: 11px; }
+  .vote-status { right: 11px; }
   .vote-when { gap: 5px; font-size: 16px; }
-  .vote-when .day-tag { padding: 1px 6px; font-size: 12px; }
-  .vote-foot { font-size: 14px; }
-  .vote-count, .vote-left { gap: 4px; }
 }
 @media (max-width: 339px) {
   .month-count--many { font-size: 11.5px; }
@@ -637,20 +649,20 @@ a.btn { text-decoration: none; }
 }
 
 /* 모임 상세 */
-.detail-hero { gap: 12px; padding-top: calc(env(safe-area-inset-top) + 14px); }
-.detail-top { position: relative; display: flex; align-items: center; justify-content: space-between; }
+/* 제목이 두 줄이 되어도 버튼은 첫 줄에 맞춘다 */
+.detail-hero .hero-title { align-items: flex-start; }
+.detail-hero h1 { flex: 1; padding: 8px 0; font-size: 22px; line-height: 28px; word-break: keep-all; overflow-wrap: anywhere; }
 .detail-admin {
-  min-height: 40px; padding: 0 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.16);
+  flex: none; min-height: 40px; margin: 2px 0 0 2px; padding: 0 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.16);
   color: #fff; font-size: 15px; font-weight: 700; text-decoration: none; display: flex; align-items: center;
 }
-.detail-title { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.detail-title h1 { font-size: 27px; overflow-wrap: anywhere; }
-.phase { padding: 2px 9px; border-radius: 7px; background: var(--color-accent-2-400); color: var(--color-accent-2-900); font-size: 14px; font-weight: 700; }
-.hero--dark .phase { background: var(--color-neutral-300); color: var(--color-neutral-900); }
+@media (max-width: 379px) {
+  .detail-hero h1 { font-size: 20px; }
+  .detail-admin { padding: 0 9px; font-size: 14px; }
+}
 
 /* 머리띠에 걸쳐 놓이는 날짜 카드 */
-.detail-hero.hero--over { padding-bottom: 64px; }
-.ticket { position: relative; grid-template-columns: 96px minmax(0, 1fr); margin: -62px 20px 0; box-shadow: var(--shadow-md); }
+.ticket { position: relative; grid-template-columns: 96px minmax(0, 1fr); margin: -58px 20px 0; box-shadow: var(--shadow-md); }
 .ticket .day-date small { font-size: 15px; color: var(--color-neutral-800); }
 .ticket .day-date strong { font-size: 44px; }
 .ticket-info { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 14px 16px; font-size: 16px; }
@@ -777,10 +789,9 @@ a.btn { text-decoration: none; }
 
 /* 모임 관리 화면 */
 .more-btn {
-  width: 44px; height: 44px; border-radius: 10px; border: none; background: rgba(255, 255, 255, 0.12);
+  flex: none; width: 44px; height: 44px; border-radius: 10px; border: none; background: rgba(255, 255, 255, 0.12);
   color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;
 }
-.phase--ready { background: var(--color-neutral-200) !important; color: var(--color-neutral-900) !important; }
 .btn--dark { background: var(--color-neutral-900); color: #fff; }
 .btn--dark:hover { background: #000; }
 .process-box { gap: 10px; }
@@ -807,8 +818,6 @@ a.btn { text-decoration: none; }
 .sheet a.btn { text-decoration: none; }
 
 /* 정기 모임 */
-.pills { display: flex; gap: 6px; align-items: center; }
-.phase--reg { background: transparent !important; border: 1.5px solid rgba(255, 255, 255, 0.5); color: #fff !important; }
 .entry-row {
   display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 18px;
   border-radius: var(--radius-md); border: 1.5px solid var(--color-neutral-300); background: var(--color-neutral-100);
