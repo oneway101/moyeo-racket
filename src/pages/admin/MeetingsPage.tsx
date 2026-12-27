@@ -1,26 +1,46 @@
-import { Fragment, useEffect } from 'react'
+import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { CardFoot, DateCell } from '../../components/CardParts'
 import { Hero } from '../../components/Hero'
 import { useToast } from '../../components/useToast'
 import { useMeetings, type Meeting, type MeetingStatus } from '../../data/meetings'
-import { kstParts, monthTitle, todayKst } from '../../data/time'
+import { attendLine } from '../../data/status'
+import { DAY_MS, dateParts, formatKstDay, formatSpan, kstParts, toneOf } from '../../data/time'
 import { useVotes, type Roster } from '../../data/votes'
 
 const LABEL: Record<MeetingStatus, string> = { open: '진행 중', ready: '시작 전', closed: '마감' }
 
+function rightText(m: Meeting, now: number): string {
+  if (m.status === 'open') return `마감 ${formatSpan(new Date(m.closesAt).getTime() - now)} 남음`
+  if (m.status === 'ready') return `${formatSpan(new Date(m.opensAt).getTime() - now)} 뒤 열림`
+  return `${formatKstDay(m.closesAt)} 마감`
+}
+
+function countText(m: Meeting, roster: Roster): string {
+  if (m.status === 'ready') return m.capacity ? `정원 ${m.capacity}명` : '정원 없음'
+  return attendLine(m, roster).replace(' 대기', ' · 대기')
+}
+
 const time = (iso: string) => new Date(iso).getTime()
 
-/** 목록의 모임 하나. 홈의 카드처럼 왼쪽에 날짜, 오른쪽에 시각과 제목이 있다 */
+/** 목록의 모임 하나. 홈처럼 왼쪽에 날짜가 있고, 마감이 24시간 안쪽일 때만 빨갛다 */
 function MeetingLink({ meeting: m, roster, now }: { meeting: Meeting; roster: Roster; now: number }) {
   const at = kstParts(m.at)
+  const { wd } = dateParts(at.date)
+  const tone = toneOf(wd)
+  const soon = m.status === 'open' && time(m.closesAt) - now < DAY_MS
   return (
-    <Link to={`/admin/meetings/${m.id}`} className={`meeting-card day-card${m.status === 'closed' ? ' meeting-card--closed' : ''}`}>
-      <DateCell date={at.date} noMonth />
+    <Link to={`/admin/meetings/${m.id}`} className={`meeting-card day-card${tone ? ` day-card--${tone}` : ''}${m.status === 'closed' ? ' meeting-card--closed' : ''}`}>
+      <span className="day-date">
+        <strong>{at.day}</strong>
+        <span className={tone ? `wd-${tone}` : undefined}>{at.month}월 {wd}</span>
+      </span>
       <span className="meeting-info">
-        <span className="vote-time">{at.time}{m.templateId && <span className="pill">정기</span>}</span>
+        <span className="meeting-when">{at.time}{m.templateId && <span className="pill">정기</span>}</span>
         <strong className="vote-title">{m.title}</strong>
-        <CardFoot meeting={m} attendCount={roster.attendCount} now={now} />
+        <span className="meeting-foot">
+          <span>{countText(m, roster)}</span>
+          <span className={soon ? 'left left--soon' : 'left'}>{rightText(m, now)}</span>
+        </span>
       </span>
     </Link>
   )
@@ -42,10 +62,9 @@ export function MeetingsPage() {
     navigate(location.pathname, { replace: true, state: null })
   }, [saved, say, navigate, location.pathname])
 
-  const titleOf = (m: Meeting) => monthTitle(kstParts(m.at).date, todayKst(now))
   const groups: { status: MeetingStatus; items: Meeting[] }[] = [
-    { status: 'open', items: meetings.filter((m) => m.status === 'open').sort((a, b) => time(a.at) - time(b.at)) },
-    { status: 'ready', items: meetings.filter((m) => m.status === 'ready').sort((a, b) => time(a.at) - time(b.at)) },
+    { status: 'open', items: meetings.filter((m) => m.status === 'open').sort((a, b) => time(a.closesAt) - time(b.closesAt)) },
+    { status: 'ready', items: meetings.filter((m) => m.status === 'ready').sort((a, b) => time(a.opensAt) - time(b.opensAt)) },
     { status: 'closed', items: meetings.filter((m) => m.status === 'closed').sort((a, b) => time(b.at) - time(a.at)) },
   ]
 
@@ -89,16 +108,9 @@ export function MeetingsPage() {
                 <span>{g.items.length}개</span>
               </div>
               {g.items.length === 0 && <span className="hint pad">{LABEL[g.status]} 모임이 없어요</span>}
-              {g.items.map((m, i) => {
-                const title = titleOf(m)
-                // 달이 바뀌는 자리에만 월 제목을 둔다
-                return (
-                  <Fragment key={m.id}>
-                    {(i === 0 || titleOf(g.items[i - 1]) !== title) && <h3>{title}</h3>}
-                    <MeetingLink meeting={m} roster={rosterOf(m)} now={now} />
-                  </Fragment>
-                )
-              })}
+              {g.items.map((m) => (
+                <MeetingLink key={m.id} meeting={m} roster={rosterOf(m)} now={now} />
+              ))}
             </section>
           ))}
       </div>

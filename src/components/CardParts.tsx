@@ -2,13 +2,13 @@ import type { Meeting } from '../data/meetings'
 import { DAY_MS, dateParts, formatKst, toneOf } from '../data/time'
 import { PersonIcon } from './Icons'
 
-/** 카드 왼쪽의 날짜 칸. 월을 제목으로 따로 적는 목록에서는 noMonth로 월을 뺀다 */
-export function DateCell({ date, noMonth }: { date: string; noMonth?: boolean }) {
+/** 카드 왼쪽의 날짜 칸. 위에서부터 월, 일, 요일이다 */
+export function DateCell({ date }: { date: string }) {
   const { month, day, wd } = dateParts(date)
   const tone = toneOf(wd)
   return (
     <span className="day-date">
-      {!noMonth && <small>{month}월</small>}
+      <small>{month}월</small>
       <strong>{day}</strong>
       <span className={tone ? `wd-${tone}` : undefined}>{wd}요일</span>
     </span>

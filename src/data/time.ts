@@ -103,12 +103,6 @@ export function daysInMonth(date: string): number {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
 }
 
-/** 목록의 월 제목. 지난해 모임은 어느 해인지 함께 적는다 */
-export function monthTitle(date: string, today: string): string {
-  const { year, month } = dateParts(date)
-  return year < dateParts(today).year ? `${year}년 ${month}월` : `${month}월`
-}
-
 export const WEEKDAYS_MON = ['월', '화', '수', '목', '금', '토', '일']
 
 /** 주말이면 칠할 색. 토요일은 파랑, 일요일은 빨강 */
