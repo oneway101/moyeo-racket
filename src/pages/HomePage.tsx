@@ -12,7 +12,7 @@ import { useClubs } from '../data/clubs'
 import { useMeetings, type Meeting } from '../data/meetings'
 import { useVotes } from '../data/votes'
 import { myStatusOf } from '../data/status'
-import { WEEKDAYS_MON, addDate, addMonths, dateParts, daysInMonth, kstParts, todayKst, weekdayMon } from '../data/time'
+import { WEEKDAYS_MON, addDate, addMonths, dateParts, daysInMonth, kstParts, monthTitle, todayKst, weekdayMon } from '../data/time'
 
 type View = 'month' | 'list'
 const VIEWS: { view: View; label: string }[] = [{ view: 'month', label: '달력' }, { view: 'list', label: '목록' }]
@@ -76,16 +76,12 @@ export function HomePage() {
 
   const dayCard = (date: string) => <DayCard key={date} date={date} meetings={on(date)} rosterOf={rosterOf} now={now} />
   const monthGroups = (list: string[]) =>
-    groupByMonth(list).map(([ym, days]) => {
-      const p = dateParts(`${ym}-01`)
-      // 지난해 모임은 어느 해인지 함께 적는다
-      return (
-        <section key={ym} className="month-group">
-          <h2>{p.year < dateParts(today).year ? `${p.year}년 ${p.month}월` : `${p.month}월`}</h2>
-          {days.map(dayCard)}
-        </section>
-      )
-    })
+    groupByMonth(list).map(([ym, days]) => (
+      <section key={ym} className="month-group">
+        <h2>{monthTitle(days[0], today)}</h2>
+        {days.map(dayCard)}
+      </section>
+    ))
 
   const monthDay = (date: string) => {
     const list = on(date)

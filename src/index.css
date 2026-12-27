@@ -459,8 +459,9 @@ button { -webkit-tap-highlight-color: transparent; }
 /* 모임 관리 */
 a.btn { text-decoration: none; }
 .meeting-group { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.meeting-group h3 { margin: 2px 0 -2px; padding: 0 6px; font-size: 17px; line-height: 1.3; color: var(--color-neutral-800); }
 .group-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 6px; }
-.group-head h2 { font-size: 19px; }
+.group-head h2 { font-size: 22px; }
 .group-head span { font-size: 15px; color: var(--color-neutral-700); }
 .meeting-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 13px 14px 13px 4px; }
 .meeting-card .vote-title { font-size: 17px; }
@@ -1017,6 +1018,8 @@ a.btn { text-decoration: none; }
   .ticket--attend .ticket-place { padding-right: 62px; }
 }
 @media (max-width: 339px) {
+  .ticket .card-due { font-size: 13px; letter-spacing: -0.6px; }
+  .ticket .vote-people svg { margin-right: 3px; }
   .attend-list { grid-template-columns: minmax(0, 1fr); }
   .extra-btn { font-size: 14px; letter-spacing: -0.4px; }
   .extra-btn svg { display: none; }

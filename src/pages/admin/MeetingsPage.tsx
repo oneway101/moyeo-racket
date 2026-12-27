@@ -1,10 +1,10 @@
-import { useEffect } from 'react'
+import { Fragment, useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CardFoot, DateCell } from '../../components/CardParts'
 import { Hero } from '../../components/Hero'
 import { useToast } from '../../components/useToast'
 import { useMeetings, type Meeting, type MeetingStatus } from '../../data/meetings'
-import { kstParts } from '../../data/time'
+import { kstParts, monthTitle, todayKst } from '../../data/time'
 import { useVotes, type Roster } from '../../data/votes'
 
 const LABEL: Record<MeetingStatus, string> = { open: '진행 중', ready: '시작 전', closed: '마감' }
@@ -16,7 +16,7 @@ function MeetingLink({ meeting: m, roster, now }: { meeting: Meeting; roster: Ro
   const at = kstParts(m.at)
   return (
     <Link to={`/admin/meetings/${m.id}`} className={`meeting-card day-card${m.status === 'closed' ? ' meeting-card--closed' : ''}`}>
-      <DateCell date={at.date} />
+      <DateCell date={at.date} noMonth />
       <span className="meeting-info">
         <span className="vote-time">{at.time}{m.templateId && <span className="pill">정기</span>}</span>
         <strong className="vote-title">{m.title}</strong>
@@ -42,9 +42,10 @@ export function MeetingsPage() {
     navigate(location.pathname, { replace: true, state: null })
   }, [saved, say, navigate, location.pathname])
 
+  const titleOf = (m: Meeting) => monthTitle(kstParts(m.at).date, todayKst(now))
   const groups: { status: MeetingStatus; items: Meeting[] }[] = [
-    { status: 'open', items: meetings.filter((m) => m.status === 'open').sort((a, b) => time(a.closesAt) - time(b.closesAt)) },
-    { status: 'ready', items: meetings.filter((m) => m.status === 'ready').sort((a, b) => time(a.opensAt) - time(b.opensAt)) },
+    { status: 'open', items: meetings.filter((m) => m.status === 'open').sort((a, b) => time(a.at) - time(b.at)) },
+    { status: 'ready', items: meetings.filter((m) => m.status === 'ready').sort((a, b) => time(a.at) - time(b.at)) },
     { status: 'closed', items: meetings.filter((m) => m.status === 'closed').sort((a, b) => time(b.at) - time(a.at)) },
   ]
 
@@ -88,9 +89,16 @@ export function MeetingsPage() {
                 <span>{g.items.length}개</span>
               </div>
               {g.items.length === 0 && <span className="hint pad">{LABEL[g.status]} 모임이 없어요</span>}
-              {g.items.map((m) => (
-                <MeetingLink key={m.id} meeting={m} roster={rosterOf(m)} now={now} />
-              ))}
+              {g.items.map((m, i) => {
+                const title = titleOf(m)
+                // 달이 바뀌는 자리에만 월 제목을 둔다
+                return (
+                  <Fragment key={m.id}>
+                    {(i === 0 || titleOf(g.items[i - 1]) !== title) && <h3>{title}</h3>}
+                    <MeetingLink meeting={m} roster={rosterOf(m)} now={now} />
+                  </Fragment>
+                )
+              })}
             </section>
           ))}
       </div>
