@@ -467,8 +467,9 @@ a.btn { text-decoration: none; }
 .meeting-row .day-date strong { font-size: 26px; }
 .meeting-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .meeting-main > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.meeting-main strong { font-size: 17px; line-height: 1.35; }
-.meeting-main span { font-size: 14px; font-weight: 700; color: var(--color-accent-800); }
+.meeting-main strong { font-size: 16px; line-height: 1.35; }
+.meeting-time { font-size: 20px; line-height: 1.25; font-weight: 800; color: var(--color-accent-800); }
+.meeting-time small { margin-left: 6px; font-size: 13px; font-weight: 700; color: var(--color-neutral-700); }
 .meeting-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; color: var(--color-neutral-700); white-space: nowrap; }
 .meeting-side .left--soon { font-weight: 700; }
 
@@ -656,7 +657,7 @@ a.btn { text-decoration: none; }
   .meeting-tabs button { font-size: 15px; }
   .meeting-list { padding: 2px 11px; }
   .meeting-row { gap: 9px; }
-  .meeting-main strong { font-size: 16px; }
+  .meeting-main strong { font-size: 15px; }
   .month-day strong { width: 36px; height: 36px; font-size: 24px; line-height: 35px; }
 }
 

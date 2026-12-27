@@ -37,8 +37,8 @@ function MeetingRow({ meeting: m, attendCount, now }: { meeting: Meeting; attend
         <span className={tone ? `wd-${tone}` : undefined}>{wd}요일</span>
       </span>
       <span className="meeting-main">
+        <span className="meeting-time">{at.time}{m.templateId && <small>정기</small>}</span>
         <strong>{m.title}</strong>
-        <span>{at.time}{m.templateId && ' · 정기'}</span>
       </span>
       <span className="meeting-side">
         {m.status === 'ready' ? (
