@@ -458,21 +458,19 @@ button { -webkit-tap-highlight-color: transparent; }
 
 /* 모임 관리 */
 a.btn { text-decoration: none; }
-.meeting-group { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
-.group-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 6px; }
-.group-head h2 { font-size: 19px; }
-.group-head span { font-size: 15px; color: var(--color-neutral-700); }
-.day-card.meeting-card { grid-template-columns: 78px minmax(0, 1fr); border: 2px solid var(--day-line); border-radius: 14px; }
-.meeting-card.day-card--sat { --day-bg: #f0f6ff; --day-line: #c9dcfa; }
-.meeting-card.day-card--sun { --day-bg: #fff2f0; --day-line: #f7cfc9; }
-.meeting-card .day-date { border-right: 1.5px solid var(--day-line); font-size: 15px; font-weight: 700; }
-.meeting-card .day-date strong { font-size: 31px; }
-.meeting-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 11px 14px 12px; }
-.meeting-when { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 17px; font-weight: 700; color: var(--color-accent-800); }
-.meeting-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 5px; font-size: 15px; font-weight: 600; white-space: nowrap; }
-.day-card.meeting-card--closed { --day-bg: var(--color-neutral-200); color: var(--color-neutral-700); }
-.meeting-card--closed .meeting-when { color: inherit; }
-.pill { padding: 1px 8px; border-radius: 7px; background: var(--color-neutral-200); color: var(--color-neutral-800); font-size: 14px; font-weight: 700; }
+.meeting-tabs button { gap: 5px; font-size: 16px; }
+.meeting-tabs button span { font-size: 15px; opacity: 0.75; }
+.meeting-list { padding: 2px 14px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
+.meeting-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 70px; padding: 9px 0; color: var(--color-text); text-decoration: none; }
+.meeting-row + .meeting-row { border-top: 1px solid var(--color-neutral-300); }
+.meeting-row .day-date { gap: 0; font-size: 13px; line-height: 1.2; }
+.meeting-row .day-date strong { font-size: 26px; }
+.meeting-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.meeting-main > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meeting-main strong { font-size: 17px; line-height: 1.35; }
+.meeting-main span { font-size: 14px; font-weight: 700; color: var(--color-accent-800); }
+.meeting-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; color: var(--color-neutral-700); white-space: nowrap; }
+.meeting-side .left--soon { font-weight: 700; }
 
 /* 모임 입력 */
 .form-card { gap: 16px; padding: 18px; }
@@ -648,7 +646,6 @@ a.btn { text-decoration: none; }
   .month-day--needs .month-count { padding: 0 3px; }
   .month-day--needs .month-count--many { padding: 0 1px; }
   .day-card { grid-template-columns: 60px minmax(0, 1fr); }
-  .meeting-when { gap: 5px; font-size: 16px; }
   .card-foot { column-gap: 4px; }
   .card-due { font-size: 13.5px; letter-spacing: -0.3px; }
   .vote-row { padding-right: 11px; }
@@ -656,6 +653,10 @@ a.btn { text-decoration: none; }
 }
 @media (max-width: 339px) {
   .month-count--many { font-size: 11.5px; }
+  .meeting-tabs button { font-size: 15px; }
+  .meeting-list { padding: 2px 11px; }
+  .meeting-row { gap: 9px; }
+  .meeting-main strong { font-size: 16px; }
   .month-day strong { width: 36px; height: 36px; font-size: 24px; line-height: 35px; }
 }
 
@@ -882,13 +883,6 @@ a.btn { text-decoration: none; }
 .sheet a.btn { text-decoration: none; }
 
 /* 정기 모임 */
-.entry-row {
-  display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 18px;
-  border-radius: var(--radius-md); border: 1.5px solid var(--color-neutral-300); background: var(--color-neutral-100);
-  color: var(--color-text); text-decoration: none;
-}
-.entry-row strong { flex: 1; font-size: 17px; }
-.entry-row span { font-size: 15px; color: var(--color-neutral-700); }
 .check-row {
   display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;
   border: 1.5px solid var(--color-neutral-300); background: var(--color-neutral-200); color: var(--color-text);

@@ -12,7 +12,7 @@ import { useClubs } from '../data/clubs'
 import { useMeetings, type Meeting } from '../data/meetings'
 import { useVotes } from '../data/votes'
 import { myStatusOf } from '../data/status'
-import { WEEKDAYS_MON, addDate, addMonths, dateParts, daysInMonth, kstParts, todayKst, weekdayMon } from '../data/time'
+import { WEEKDAYS_MON, addDate, addMonths, dateParts, daysInMonth, groupByMonth, kstParts, monthTitle, todayKst, weekdayMon } from '../data/time'
 
 type View = 'month' | 'list'
 const VIEWS: { view: View; label: string }[] = [{ view: 'month', label: '달력' }, { view: 'list', label: '목록' }]
@@ -26,12 +26,6 @@ const time = (iso: string) => new Date(iso).getTime()
 const dayLabel = (date: string) => {
   const p = dateParts(date)
   return `${p.month}월 ${p.day}일 (${p.wd})`
-}
-/** 날짜를 순서는 그대로 두고 달별로 묶는다 */
-const groupByMonth = (dates: string[]): [string, string[]][] => {
-  const groups = new Map<string, string[]>()
-  for (const d of dates) groups.set(d.slice(0, 7), [...(groups.get(d.slice(0, 7)) ?? []), d])
-  return [...groups]
 }
 
 /** 홈. 한 달 달력이나 날짜 순 목록으로 모임과 내 상태를 보여준다 */
@@ -76,16 +70,12 @@ export function HomePage() {
 
   const dayCard = (date: string) => <DayCard key={date} date={date} meetings={on(date)} rosterOf={rosterOf} now={now} />
   const monthGroups = (list: string[]) =>
-    groupByMonth(list).map(([ym, days]) => {
-      const p = dateParts(`${ym}-01`)
-      // 지난해 모임은 어느 해인지 함께 적는다
-      return (
-        <section key={ym} className="month-group">
-          <h2>{p.year < dateParts(today).year ? `${p.year}년 ${p.month}월` : `${p.month}월`}</h2>
-          {days.map(dayCard)}
-        </section>
-      )
-    })
+    groupByMonth(list, (date) => date).map(([ym, days]) => (
+      <section key={ym} className="month-group">
+        <h2>{monthTitle(ym, today)}</h2>
+        {days.map(dayCard)}
+      </section>
+    ))
 
   const monthDay = (date: string) => {
     const list = on(date)
