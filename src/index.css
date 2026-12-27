@@ -676,7 +676,7 @@ a.btn { text-decoration: none; }
 
 /* 머리띠에 걸쳐 놓이는 날짜 카드 */
 .ticket { position: relative; grid-template-columns: 96px minmax(0, 1fr); margin: -58px 20px 0; box-shadow: var(--shadow-md); }
-.ticket .day-date { font-size: 15px; }
+.ticket .day-date { padding: 10px 0; font-size: 15px; }
 .ticket .day-date small { font-size: 20px; }
 .ticket .day-date strong { font-size: 44px; }
 .ticket-info { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 14px 16px 14px 4px; font-size: 16px; }
