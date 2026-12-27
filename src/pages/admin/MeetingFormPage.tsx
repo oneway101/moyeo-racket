@@ -289,11 +289,11 @@ function MeetingForm() {
     setAskMove(false)
     if (!saved) return
     if (editing) navigate(`/admin/meetings/${editing.id}`, { replace: true, ...(willNotify && { state: { toast: '모임 일시를 바꿨어요. 회원에게 알림을 보내요' } }) })
-    else navigate('/admin/meetings', { replace: true, state: { toast: '모임을 만들었어요' } })
+    else navigate('/admin/meetings', { replace: true, state: { toast: '모임을 만들었어요', tab: t(opensAt) > now ? 'ready' : 'open' } })
   }
 
   const title = template ? '정기 모임 수정' : editing ? '모임 수정' : f.regular ? '정기 모임 등록' : '새 모임'
-  const back = template ? '/admin/regular' : editing ? `/admin/meetings/${editing.id}` : '/admin/meetings'
+  const back = template || params.get('regular') === '1' ? '/admin/regular' : editing ? `/admin/meetings/${editing.id}` : '/admin'
 
   const resultText = (iso: string | null, verb: string) => (iso ? `${f.regular ? '첫 모임 투표는 ' : ''}${formatKst(iso)}에 ${verb}` : '모임 일시를 고르면 알려 드려요')
 

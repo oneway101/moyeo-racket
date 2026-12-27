@@ -56,7 +56,7 @@ export function RegularPage() {
 
   return (
     <>
-      <Hero title="정기 모임" dark onBack={() => navigate('/admin/meetings')} backLabel="모임 관리로 돌아가기" />
+      <Hero title="정기 모임" dark onBack={() => navigate('/admin')} backLabel="관리로 돌아가기" />
 
       {toast && <div role="status" className="alert alert--ok toast">{toast}</div>}
 

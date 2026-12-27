@@ -115,3 +115,19 @@ export function dateParts(date: string): { year: number; month: number; day: num
   const [year, month, day] = date.split('-').map(Number)
   return { year, month, day, wd: WEEKDAYS_MON[weekdayMon(date)] }
 }
+
+/** 순서는 그대로 두고 날짜(YYYY-MM-DD)의 달별로 묶는다 */
+export function groupByMonth<T>(items: T[], dateOf: (item: T) => string): [string, T[]][] {
+  const groups = new Map<string, T[]>()
+  for (const item of items) {
+    const ym = dateOf(item).slice(0, 7)
+    groups.set(ym, [...(groups.get(ym) ?? []), item])
+  }
+  return [...groups]
+}
+
+/** 달 제목. 지난해라면 어느 해인지 함께 적는다 */
+export function monthTitle(ym: string, today: string): string {
+  const { year, month } = dateParts(`${ym}-01`)
+  return year < dateParts(today).year ? `${year}년 ${month}월` : `${month}월`
+}

@@ -458,17 +458,20 @@ button { -webkit-tap-highlight-color: transparent; }
 
 /* 모임 관리 */
 a.btn { text-decoration: none; }
-.meeting-group { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
-.group-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 6px; }
-.group-head h2 { font-size: 19px; }
-.group-head span { font-size: 15px; color: var(--color-neutral-700); }
-.day-card.meeting-card { grid-template-columns: 78px minmax(0, 1fr); }
-.meeting-card .day-date { font-size: 15px; }
-.meeting-card .day-date strong { font-size: 31px; }
-.meeting-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 11px 14px 12px; }
-.day-card.meeting-card--closed { --day-bg: var(--color-neutral-200); color: var(--color-neutral-700); }
-.meeting-card--closed .vote-when { color: inherit; }
-.pill { padding: 1px 8px; border-radius: 7px; background: var(--color-neutral-200); color: var(--color-neutral-800); font-size: 14px; font-weight: 700; }
+.meeting-tabs button { gap: 5px; font-size: 16px; }
+.meeting-tabs button span { font-size: 15px; opacity: 0.75; }
+.meeting-list { padding: 2px 14px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
+.meeting-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 70px; padding: 9px 0; color: var(--color-text); text-decoration: none; }
+.meeting-row + .meeting-row { border-top: 1px solid var(--color-neutral-300); }
+.meeting-row .day-date { gap: 0; font-size: 13px; line-height: 1.2; }
+.meeting-row .day-date strong { font-size: 26px; }
+.meeting-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.meeting-main > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meeting-main strong { font-size: 16px; line-height: 1.35; }
+.meeting-time { font-size: 20px; line-height: 1.25; font-weight: 800; color: var(--color-accent-800); }
+.meeting-time small { margin-left: 6px; font-size: 13px; font-weight: 700; color: var(--color-neutral-700); }
+.meeting-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; color: var(--color-neutral-700); white-space: nowrap; }
+.meeting-side .left--soon { font-weight: 700; }
 
 /* 모임 입력 */
 .form-card { gap: 16px; padding: 18px; }
@@ -585,32 +588,26 @@ a.btn { text-decoration: none; }
 }
 .past-toggle:hover { background: var(--color-accent-100); }
 
-/* 하루치 모임 카드. 왼쪽에 날짜, 오른쪽에 그날의 모임이 시각 순서로 놓인다 */
+/* 모임 카드. 홈과 모임 화면이 같이 쓴다. 요일 색은 글자에만 쓴다. 왼쪽에 날짜, 오른쪽에 그날의 모임이 시각 순서로 놓인다 */
 .day-card {
   --day-bg: #fff; --day-line: var(--color-neutral-300);
-  overflow: hidden; display: grid; grid-template-columns: 86px minmax(0, 1fr);
-  border: 2px solid var(--day-line); border-radius: 14px; background: var(--day-bg); box-shadow: var(--shadow-sm);
+  overflow: hidden; display: grid; grid-template-columns: 72px minmax(0, 1fr);
+  border-radius: 16px; background: var(--day-bg); box-shadow: var(--shadow-sm);
   color: var(--color-text); text-decoration: none;
 }
-.day-card--sat { --day-bg: #f0f6ff; --day-line: #c9dcfa; }
-.day-card--sun { --day-bg: #fff2f0; --day-line: #f7cfc9; }
 .day-date {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  border-right: 1.5px solid var(--day-line); font-size: 21px; line-height: 1.25; font-weight: 700;
+  font-size: 14px; line-height: 1.25; font-weight: 600;
 }
-.day-date strong { font-size: 36px; line-height: 1.05; }
+.day-date small { font-size: 17px; line-height: 1.2; font-weight: 800; }
+.day-date strong { font-size: 30px; line-height: 1.05; }
 .day-date--many { justify-content: flex-start; padding-top: 16px; }
 .day-list { display: flex; flex-direction: column; min-width: 0; }
 .day-list .vote-card { color: inherit; text-decoration: none; }
 .day-list .vote-card + .vote-card { border-top: 1.5px solid var(--day-line); }
 .day-list .vote-card:focus-visible { outline-offset: -3px; }
-/* 홈에서는 테두리와 요일 색 바탕 없이 흰 카드로 보인다. 요일 색은 글자에만 쓴다 */
-.home .day-card { --day-bg: #fff; --day-line: var(--color-neutral-300); grid-template-columns: 72px minmax(0, 1fr); border: none; border-radius: 16px; }
-.home .day-date { border-right: none; font-size: 14px; font-weight: 600; }
-.home .day-date strong { font-size: 30px; }
 
 .vote-row { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 13px 14px 13px 4px; }
-.vote-when { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 17px; font-weight: 700; color: var(--color-accent-800); }
 .vote-title { font-size: 18px; line-height: 1.35; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vote-time { display: flex; align-items: center; gap: 7px; font-size: 24px; line-height: 1.2; font-weight: 800; color: var(--color-accent-800); }
 .vote-time small { font-size: 14px; font-weight: 700; color: var(--color-neutral-700); }
@@ -623,7 +620,9 @@ a.btn { text-decoration: none; }
 .vote-people svg { margin-right: 5px; }
 .vote-people b { font-size: 17px; color: var(--color-text); }
 .vote-people span { margin-left: 8px; }
-.vote-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 5px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; margin-top: 2px; white-space: nowrap; }
+.card-due { font-size: 14px; color: var(--color-neutral-700); }
+.card-due.left--soon { font-weight: 700; color: #a03220; }
 .vote-status { position: absolute; top: 11px; right: 14px; display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 24px; font-weight: 700; white-space: nowrap; }
 .vote-row--wait .vote-status { color: #1f7a3d; }
 .vote-row--closed .vote-title { color: var(--color-neutral-800); }
@@ -647,16 +646,18 @@ a.btn { text-decoration: none; }
   .month-count--many { font-size: 13px; letter-spacing: -0.6px; }
   .month-day--needs .month-count { padding: 0 3px; }
   .month-day--needs .month-count--many { padding: 0 1px; }
-  .day-card { grid-template-columns: 72px minmax(0, 1fr); }
-  .day-date { font-size: 18px; }
-  .day-date strong { font-size: 32px; }
-  .home .day-card { grid-template-columns: 60px minmax(0, 1fr); }
+  .day-card { grid-template-columns: 60px minmax(0, 1fr); }
+  .card-foot { column-gap: 4px; }
+  .card-due { font-size: 13.5px; letter-spacing: -0.3px; }
   .vote-row { padding-right: 11px; }
   .vote-status { right: 11px; }
-  .vote-when { gap: 5px; font-size: 16px; }
 }
 @media (max-width: 339px) {
   .month-count--many { font-size: 11.5px; }
+  .meeting-tabs button { font-size: 15px; }
+  .meeting-list { padding: 2px 11px; }
+  .meeting-row { gap: 9px; }
+  .meeting-main strong { font-size: 15px; }
   .month-day strong { width: 36px; height: 36px; font-size: 24px; line-height: 35px; }
 }
 
@@ -675,19 +676,17 @@ a.btn { text-decoration: none; }
 
 /* 머리띠에 걸쳐 놓이는 날짜 카드 */
 .ticket { position: relative; grid-template-columns: 96px minmax(0, 1fr); margin: -58px 20px 0; box-shadow: var(--shadow-md); }
-.ticket .day-date small { font-size: 15px; color: var(--color-neutral-800); }
+.ticket .day-date { padding: 10px 0; font-size: 15px; }
+.ticket .day-date small { font-size: 20px; }
 .ticket .day-date strong { font-size: 44px; }
-.ticket-info { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 14px 16px; font-size: 16px; }
+.ticket-info { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 14px 16px 14px 4px; font-size: 16px; }
 .ticket-time { font-size: 28px; line-height: 1.15; font-weight: 800; color: var(--color-accent-800); }
 .ticket--shared { margin: 0; }
 .ticket-title { font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
 .ticket-place { word-break: keep-all; overflow-wrap: anywhere; }
 /* 도장과 글자가 겹치지 않게 비켜 준다 */
 .ticket--attend .ticket-place { padding-right: 70px; }
-.ticket-foot {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; margin-top: 9px; padding-top: 7px;
-  border-top: 1.5px dashed var(--day-line); font-size: 17px; font-weight: 700;
-}
+.ticket .card-foot { margin-top: 7px; }
 .ticket-info small { font-size: 14px; color: var(--color-neutral-700); }
 .ticket-wait { position: absolute; top: 16px; right: 16px; font-weight: 700; color: #1f7a3d; }
 .ticket .stamp { width: 88px; height: 78px; top: -4px; right: -6px; }
@@ -885,13 +884,6 @@ a.btn { text-decoration: none; }
 .sheet a.btn { text-decoration: none; }
 
 /* 정기 모임 */
-.entry-row {
-  display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 18px;
-  border-radius: var(--radius-md); border: 1.5px solid var(--color-neutral-300); background: var(--color-neutral-100);
-  color: var(--color-text); text-decoration: none;
-}
-.entry-row strong { flex: 1; font-size: 17px; }
-.entry-row span { font-size: 15px; color: var(--color-neutral-700); }
 .check-row {
   display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;
   border: 1.5px solid var(--color-neutral-300); background: var(--color-neutral-200); color: var(--color-text);
@@ -1020,12 +1012,14 @@ a.btn { text-decoration: none; }
 }
 
 @media (max-width: 379px) {
-  .ticket { grid-template-columns: 82px minmax(0, 1fr); }
+  .ticket { grid-template-columns: 76px minmax(0, 1fr); }
   .ticket .day-date strong { font-size: 40px; }
-  .ticket-info { padding: 14px 12px; }
+  .ticket-info { padding: 14px 12px 14px 4px; }
   .ticket--attend .ticket-place { padding-right: 62px; }
 }
 @media (max-width: 339px) {
+  .ticket .card-due { font-size: 13px; letter-spacing: -0.6px; }
+  .ticket .vote-people svg { margin-right: 3px; }
   .attend-list { grid-template-columns: minmax(0, 1fr); }
   .extra-btn { font-size: 14px; letter-spacing: -0.4px; }
   .extra-btn svg { display: none; }

@@ -57,7 +57,7 @@ test.describe.serial('모여라켓', () => {
     await admin.getByPlaceholder('비우면 제한 없음').fill('2')
     await admin.getByRole('button', { name: '모임 만들기' }).click()
     await expect(admin.getByRole('status')).toHaveText('모임을 만들었어요')
-    await expect(admin.locator('.meeting-card', { hasText: '정원 2 모임' })).toContainText(/마감 .+ 남음/)
+    await expect(admin.locator('.meeting-row', { hasText: '정원 2 모임' })).toContainText(/\d{2}:\d{2} 마감$/)
   })
 
   test('잘못된 입력은 서버에 보내기 전에 막는다', async () => {
@@ -133,7 +133,7 @@ test.describe.serial('모여라켓', () => {
 
   test('모임 일시를 바꾸면 한 번 더 묻고, 투표는 그대로 남는다', async () => {
     await admin.goto('/admin/meetings')
-    await admin.locator('.meeting-card', { hasText: '정원 2 모임' }).click()
+    await admin.locator('.meeting-row', { hasText: '정원 2 모임' }).click()
     await admin.getByRole('button', { name: '더보기' }).click()
     await admin.getByRole('link', { name: '모임 정보 수정' }).click()
     await admin.getByLabel('모임 날짜').fill(kstDate(3))
@@ -181,10 +181,10 @@ test.describe.serial('모여라켓', () => {
 
   test('지금 마감하면 회원은 더 이상 바꿀 수 없다', async () => {
     await admin.goto('/admin/meetings')
-    await admin.locator('.meeting-card', { hasText: '정원 2 모임' }).click()
+    await admin.locator('.meeting-row', { hasText: '정원 2 모임' }).click()
     await admin.getByRole('button', { name: '지금 마감하기' }).click()
     await admin.locator('.dialog').getByRole('button', { name: '지금 마감' }).click()
-    await expect(admin.locator('.ticket-foot .left')).toHaveText('마감')
+    await expect(admin.locator('.ticket .card-due')).toHaveText(/마감됨$/)
     await m2.reload()
     await expect(m2.getByRole('button', { name: '참석' })).toBeDisabled()
     await expect(m2.getByText('마감 후 변경은 운영진에게 요청해 주세요')).toBeVisible()
@@ -222,7 +222,7 @@ test.describe.serial('모여라켓', () => {
     await admin.locator('.dialog').getByRole('button', { name: '모임 중단' }).click()
     await expect(admin.getByText('등록한 정기 모임이 없어요')).toBeVisible()
     await admin.goto('/admin/meetings')
-    await expect(admin.locator('.meeting-card', { hasText: '토요 정기' })).toHaveCount(0)
+    await expect(admin.locator('.meeting-row', { hasText: '토요 정기' })).toHaveCount(0)
   })
 
   test('내 정보: 별명을 바꾸면 명단에 반영되고, 알림 설정은 서버에 저장된다', async () => {
