@@ -1,9 +1,9 @@
 import type { Meeting } from '../data/meetings'
-import { attendLine, myStatusOf } from '../data/status'
-import { dateParts, formatKst, kstParts, toneOf } from '../data/time'
+import { myStatusOf } from '../data/status'
+import { kstParts } from '../data/time'
 import type { Roster } from '../data/votes'
 import { AttendStamp, StampInk } from './AttendStamp'
-import { TimeLeft } from './TimeLeft'
+import { CardFoot, DateCell } from './CardParts'
 
 interface Props {
   meeting: Meeting
@@ -18,28 +18,17 @@ interface Props {
 /** 모임 화면 맨 위의 날짜 카드. 머리띠에 걸쳐 놓인다 */
 export function MeetingTicket({ meeting: m, roster, now, mine, stamping }: Props) {
   const at = kstParts(m.at)
-  const { wd } = dateParts(at.date)
-  const tone = toneOf(wd)
   const status = myStatusOf(m, roster)
   const attending = mine && status.kind === 'attend'
-  const classes = ['ticket', 'day-card', tone && `day-card--${tone}`, attending && 'ticket--attend', attending && stamping && 'ticket--stamping']
+  const classes = ['ticket', 'day-card', attending && 'ticket--attend', attending && stamping && 'ticket--stamping']
 
   return (
     <div className={classes.filter(Boolean).join(' ')}>
-      <div className="day-date">
-        <small>{at.month}월</small>
-        <strong>{at.day}</strong>
-        <span className={tone ? `wd-${tone}` : undefined}>{wd}요일</span>
-      </div>
+      <DateCell date={at.date} />
       <div className="ticket-info">
         <strong className="ticket-time">{at.time}</strong>
         {m.place && <span className="ticket-place">{m.place}</span>}
-        <span className="ticket-foot">
-          <strong>{m.status === 'ready' ? (m.capacity ? `정원 ${m.capacity}명` : '정원 없음') : attendLine(m, roster)}</strong>
-          {m.status === 'open' ? <TimeLeft closesAt={m.closesAt} now={now} />
-            : <span className="left">{roster.canceled ? '취소됨' : m.status === 'ready' ? '시작 전' : '마감'}</span>}
-        </span>
-        <small>{m.status === 'ready' ? `${formatKst(m.opensAt)} 열림` : `${formatKst(m.closesAt)} 마감`}</small>
+        <CardFoot meeting={m} attendCount={roster.attendCount} now={now} />
         {m.minPeople && m.status !== 'closed' && <small>최소 {m.minPeople}명 · 미달 시 자동 취소</small>}
         {roster.canceled && <small>최소 {m.minPeople}명 미달로 취소됨</small>}
         {mine && status.kind === 'wait' && <span className="ticket-wait">{status.text}</span>}

@@ -61,7 +61,6 @@ export function DayCard({ date, meetings, rosterOf, now }: Props) {
   const today = todayKst(now)
   const tag = date === today ? '오늘' : date === addDate(today, 1) ? '내일' : null
   const tone = toneOf(wd)
-  const cardClass = tone ? `day-card day-card--${tone}` : 'day-card'
   const many = meetings.length > 1
 
   const dateCell = (
@@ -74,14 +73,14 @@ export function DayCard({ date, meetings, rosterOf, now }: Props) {
   if (!many) {
     const m = meetings[0]
     return (
-      <Link to={`/meetings/${m.id}`} className={`vote-card ${cardClass}`}>
+      <Link to={`/meetings/${m.id}`} className="vote-card day-card">
         {dateCell}
         <MeetingRow meeting={m} roster={rosterOf(m)} now={now} tag={tag} />
       </Link>
     )
   }
   return (
-    <div className={cardClass}>
+    <div className="day-card">
       {dateCell}
       <div className="day-list">
         {meetings.map((m, i) => (
