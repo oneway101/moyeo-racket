@@ -51,6 +51,8 @@ export interface Meeting extends MeetingInput {
   noticeBy?: string
   /** 운영진이 모임을 취소한 시각. 취소하지 않았으면 없다 */
   canceledAt?: string
+  /** 운영진이 시드를 직접 골랐는지. 아니면 지난 게임 기록으로 고른다 */
+  seedsByHand?: boolean
 }
 
 /** 정기 모임 설정. 회차마다 투표 시작 시각이 되면 이 설정으로 모임이 만들어진다 */
@@ -146,7 +148,7 @@ function toMeeting(r: any, now: number): Meeting {
     guestAllowed: r.guest_allowed, guestInCapacity: r.guest_in_capacity,
     templateId: r.template_id ?? undefined, occurrence: r.occurrence ?? undefined,
     notice: r.notice ?? '', noticeAt: r.notice_at ?? undefined, noticeBy: r.notice_by ?? undefined,
-    canceledAt: r.canceled_at ?? undefined, ...toDraw(r),
+    canceledAt: r.canceled_at ?? undefined, seedsByHand: r.seeds_by_hand ?? true, ...toDraw(r),
   }
   return { ...m, status: statusOf(m, now) }
 }

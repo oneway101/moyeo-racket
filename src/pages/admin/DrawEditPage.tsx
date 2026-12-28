@@ -102,7 +102,10 @@ export function DrawEditPage() {
         </form>
         {name && taken && <span className="field-error" role="alert">같은 이름이 있어요. 구별되게 적어 주세요</span>}
         <p className="draw-seeds">
-          별을 누르면 시드가 돼요. 시드끼리는 파트너가 되지 않아요. <b>{max ? `${seeds}명 골랐고 ${max}명까지예요.` : '6명부터 고를 수 있어요.'}</b>
+          {!meeting.seedsByHand && draw.players.some((p) => p.seed)
+            ? '지금까지 게임 기록으로 시드를 골랐어요. 별을 눌러 바꿀 수 있어요.'
+            : '별을 누르면 시드가 돼요. 시드끼리는 파트너가 되지 않아요.'}{' '}
+          <b>{max ? `${seeds}명 골랐고 ${max}명까지예요.` : '6명부터 고를 수 있어요.'}</b>
         </p>
         <ul className="card draw-people" aria-label="참석한 사람">
           {people.map((p) => (

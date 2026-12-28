@@ -13,6 +13,7 @@
   - `0009_recurring_rules.sql`: 정기 모임의 여러 요일, 3·4주마다, 매월 여러 주. 투표 시작을 모임 28일 전까지
   - `0010_canceled_played.sql`: 운영진의 모임 취소, 취소된 모임에서 그래도 쳤는지 답하기
   - `0011_games.sql`: 게임 대진표와 점수. 마감되면 대진표를 만들고, 점수를 적고, 운영진이 손본다
+  - `0012_seeds.sql`: 지금까지의 게임 기록으로 시드 고르기
 - `functions/send-push/`: 모은 알림을 휴대폰으로 보내는 함수. 1분마다 도는 예약 작업이 보낼 알림이 있을 때 부른다.
   비밀 키(VAPID_PRIVATE_KEY)와 확인용 비밀 값(DISPATCH_SECRET)은 Supabase 비밀 저장소에만 있고, 확인용 비밀 값은 데이터베이스 vault에도 같은 값이 있다.
 - `tests/push_test.sql`: 알림이 언제 누구에게 쌓이는지 시험한다.

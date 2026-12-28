@@ -144,6 +144,33 @@ begin
   perform ensure_draw(soon);
   select count(*) into n from games where meeting_id = soon; log := log || case when n = 3 then 'ok locked-by-time; ' else 'FAIL time ' || n || '; ' end;
 
+  -- 지난 기록으로 시드를 고른다. u1은 4승, u2는 3승 1패, u3은 2승 2패, u4는 4패, u5는 3승뿐이라 게임 수가 모자란다
+  insert into meetings (club_id, title, at, open_rule, opens_at, close_rule, closes_at, games_on, courts)
+  values (club, '지난 기록', now() - interval '7 days', 'custom', now() - interval '12 days', 'custom', now() - interval '8 days', true, 1) returning id into big;
+  insert into games (meeting_id, grp, no, a1, a2, b1, b2, sa, sb) values
+    (big, 1, 1, u[1], u[2], u[4], 'z', 6, 1), (big, 1, 2, u[1], u[2], u[4], 'z', 6, 1), (big, 1, 3, u[1], u[2], u[4], u[3], 6, 1),
+    (big, 1, 4, u[1], u[3], u[4], u[2], 6, 1), (big, 1, 5, u[5], u[3], 'y', 'z', 6, 0), (big, 1, 6, u[5], 'x', u[3], 'z', 6, 0), (big, 1, 7, u[5], 'x', 'y', 'z', 6, 0);
+  insert into meetings (club_id, title, at, open_rule, opens_at, close_rule, closes_at, games_on, courts)
+  values (club, '시드', now() + interval '30 minutes', 'custom', now() - interval '5 days', 'custom', now() - interval '1 minute', true, 2) returning id into soon;
+  insert into votes (meeting_id, user_id, choice, name) select soon, u[i], 'attend', '사람' from generate_series(1, 11) i;
+  -- 앞의 시험에서 적힌 점수가 섞이지 않게 다른 모임은 끈다
+  update meetings set games_on = false where club_id = club and id not in (big, soon);
+  perform ensure_draw(soon);
+  select string_agg(array_position(u, user_id)::text, ',' order by array_position(u, user_id)) into t from game_players where meeting_id = soon and seed;
+  log := log || case when t = '1,2,3' then 'ok seeds-from-record; ' else 'FAIL seeds ' || coalesce(t, '-') || '; ' end;
+  select count(*) into n from game_players where meeting_id = soon and seed and slot in (1, 5, 8, 9); log := log || case when n = 3 then 'ok seeds-get-seed-slots; ' else 'FAIL seed slots; ' end;
+  delete from votes where meeting_id = soon and user_id in (u[9], u[10], u[11]); perform ensure_draw(soon);
+  select string_agg(array_position(u, user_id)::text, ',' order by array_position(u, user_id)) into t from game_players where meeting_id = soon and seed;
+  log := log || case when t = '1,2' then 'ok best-first-when-fewer; ' else 'FAIL fewer-seeds ' || coalesce(t, '-') || '; ' end;
+  perform set_config('request.jwt.claims', json_build_object('sub', u[1], 'role', 'authenticated')::text, true);
+  perform remake_draw(soon, jsonb_build_array(jsonb_build_object('person', u[1], 'seed', false), jsonb_build_object('person', u[4], 'seed', true), jsonb_build_object('person', u[2], 'seed', true)));
+  delete from votes where meeting_id = soon and user_id = u[8]; perform ensure_draw(soon);
+  select string_agg(array_position(u, user_id)::text, ',' order by array_position(u, user_id)) into t from game_players where meeting_id = soon and seed;
+  log := log || case when t = '2,4' then 'ok hand-picked-stay; ' else 'FAIL hand ' || coalesce(t, '-') || '; ' end;
+  update meetings set canceled_at = now() where id = big; update meetings set seeds_by_hand = false where id = soon;
+  delete from votes where meeting_id = soon and user_id = u[7]; perform ensure_draw(soon);
+  select count(*) into n from game_players where meeting_id = soon and seed; log := log || case when n = 0 then 'ok canceled-not-counted; ' else 'FAIL canceled-counted; ' end;
+
   -- 정기 모임의 설정이 회차에 복사된다
   execute 'set local role authenticated';
   perform set_config('request.jwt.claims', json_build_object('sub', u[1], 'role', 'authenticated')::text, true);
