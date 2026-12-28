@@ -48,6 +48,8 @@ export interface Meeting extends MeetingInput {
   noticeAt?: string
   /** 공지를 쓴 사람의 id */
   noticeBy?: string
+  /** 운영진이 모임을 취소한 시각. 취소하지 않았으면 없다 */
+  canceledAt?: string
 }
 
 /** 정기 모임 설정. 회차마다 투표 시작 시각이 되면 이 설정으로 모임이 만들어진다 */
@@ -101,6 +103,8 @@ interface MeetingsValue {
   updateMeeting: (id: string, input: MeetingInput) => Promise<boolean>
   /** 진행 중인 모임을 지금 마감한다 */
   closeNow: (id: string) => Promise<boolean>
+  /** 모임을 취소하거나 취소를 되돌린다. 명단은 그대로 남는다 */
+  setCanceled: (id: string, canceled: boolean) => Promise<boolean>
   /** 모임을 지운다. 되돌릴 수 없다 */
   deleteMeeting: (id: string) => Promise<boolean>
 
@@ -119,9 +123,10 @@ interface MeetingsValue {
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export function statusOf(m: { opensAt: string; closesAt: string }, now: number): MeetingStatus {
+export function statusOf(m: { opensAt: string; closesAt: string; canceledAt?: string }, now: number): MeetingStatus {
   if (now < new Date(m.opensAt).getTime()) return 'ready'
-  if (now < new Date(m.closesAt).getTime()) return 'open'
+  // 운영진이 취소하면 마감 시각 전이어도 마감이다
+  if (!m.canceledAt && now < new Date(m.closesAt).getTime()) return 'open'
   return 'closed'
 }
 
@@ -135,6 +140,7 @@ function toMeeting(r: any, now: number): Meeting {
     guestAllowed: r.guest_allowed, guestInCapacity: r.guest_in_capacity,
     templateId: r.template_id ?? undefined, occurrence: r.occurrence ?? undefined,
     notice: r.notice ?? '', noticeAt: r.notice_at ?? undefined, noticeBy: r.notice_by ?? undefined,
+    canceledAt: r.canceled_at ?? undefined,
   }
   return { ...m, status: statusOf(m, now) }
 }
@@ -231,6 +237,7 @@ export function MeetingsProvider({ children }: { children: ReactNode }) {
       createMeeting: (input) => call<string>('save_meeting', { p_club: club, p_id: null, p: meetingPayload(input) }),
       updateMeeting: (id, input) => ok(call('save_meeting', { p_club: club, p_id: id, p: meetingPayload(input) })),
       closeNow: (id) => ok(call('close_now', { p_meeting: id })),
+      setCanceled: (id, canceled) => ok(call('set_meeting_canceled', { p_meeting: id, p_canceled: canceled })),
       deleteMeeting: (id) => ok(call('delete_meeting', { p_meeting: id })),
 
       templates,

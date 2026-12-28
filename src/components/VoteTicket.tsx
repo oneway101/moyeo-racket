@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import type { Meeting } from '../data/meetings'
 import type { Roster } from '../data/votes'
+import { playedOf } from '../data/status'
 import { MeetingTicket } from './MeetingTicket'
+import { PLAYED_TEXT } from './playedText'
 
 interface Props {
   meeting: Meeting
@@ -13,6 +15,8 @@ interface Props {
   onVote: (choice: 'attend' | 'no') => Promise<boolean>
   /** 표를 반대로 밀어 투표를 취소한다. 취소하지 않았으면 false */
   onCancel: () => Promise<boolean>
+  /** 취소된 모임에서 그래도 테니스를 쳤는지 답한다. 저장되면 true */
+  onPlayed: (played: boolean) => Promise<boolean>
 }
 
 /** 뜯은 표를 다시 붙이거나 불참을 무를 때 밀어야 하는 거리 */
@@ -37,14 +41,21 @@ const Arrows = () => (
 /**
  * 모임 화면 맨 위의 입장권. 아래쪽 표를 오른쪽으로 당기면 뜯기며 참석, 왼쪽으로 당기면 불참이다.
  * 투표한 뒤에는 반대로 밀면 취소된다. 당기지 않고 글자를 눌러도 똑같이 된다.
+ * 취소된 모임은 시각이 지나면 같은 표로 그래도 테니스를 쳤는지 묻는다.
  */
-export function VoteTicket({ meeting, roster, now, stamping, onVote, onCancel }: Props) {
+export function VoteTicket({ meeting, roster, now, stamping, onVote, onCancel, onPlayed }: Props) {
   const { place, mine } = roster
-  const state = place.state
-  const open = meeting.status === 'open'
+  const played = playedOf(meeting, roster, now)
+  const off = !!roster.canceled && !roster.canceledMe
+  // 답을 바꾸는 중이면 다시 묻는다
+  const [editing, setEditing] = useState(false)
+  const asking = played === 'ask' || (editing && (played === 'yes' || played === 'no'))
+  const state = !off ? place.state : asking ? 'none' : played === 'yes' ? 'attend' : 'no'
+  // 표를 당길 수 있는지
+  const open = meeting.status === 'open' || asking
   const torn = state === 'attend' || state === 'wait'
   // 다녀온 모임의 표에는 입장할 때 뚫는 구멍이 남는다
-  const used = state === 'attend' && meeting.status === 'closed' && !roster.canceled && new Date(meeting.at).getTime() <= now
+  const used = state === 'attend' && meeting.status === 'closed' && new Date(meeting.at).getTime() <= now
 
   const root = useRef<HTMLDivElement>(null)
   const back = useRef<HTMLButtonElement>(null)
@@ -66,6 +77,8 @@ export function VoteTicket({ meeting, roster, now, stamping, onVote, onCancel }:
   const rest = () => {
     for (const name of ['--tear', '--join', '--dim', '--shift']) root.current?.style.removeProperty(name)
   }
+
+  useEffect(() => setEditing(false), [mine?.played])
 
   // 투표가 반영되면 당기던 모습을 지우고 새 모습으로 바꾼다
   useEffect(() => {
@@ -96,7 +109,13 @@ export function VoteTicket({ meeting, roster, now, stamping, onVote, onCancel }:
       rest()
     }, 5000)
   }
-  const vote = (choice: 'attend' | 'no') => run(() => onVote(choice))
+  const vote = (choice: 'attend' | 'no') => {
+    if (!asking) return run(() => onVote(choice))
+    const yes = choice === 'attend'
+    // 답을 바꾸려다 같은 답을 고르면 저장할 것이 없다
+    if (editing && yes === mine?.played) return setEditing(false)
+    return run(() => onPlayed(yes))
+  }
   const cancel = () => run(onCancel)
 
   const down = (e: PointerEvent) => {
@@ -145,12 +164,13 @@ export function VoteTicket({ meeting, roster, now, stamping, onVote, onCancel }:
   }
 
   const name = roster.attend.find((r) => r.isMe && !r.guestOf)?.name ?? ''
-  const classes = ['vote-ticket', `vote-ticket--${state}`, open && 'vote-ticket--open', dragging && 'vote-ticket--drag', aim && `vote-ticket--${aim}`]
+  const classes = ['vote-ticket', `vote-ticket--${state}`, open && 'vote-ticket--open', dragging && 'vote-ticket--drag', aim && `vote-ticket--${aim}`, off && 'vote-ticket--off', asking && 'vote-ticket--ask']
 
   return (
     <div ref={root} className={classes.filter(Boolean).join(' ')}>
       <div className="vote-paper">
-        <MeetingTicket meeting={meeting} roster={roster} now={now} mine stamping={stamping} />
+        {/* 답을 바꾸는 동안에는 쳤어요 도장을 치운다 */}
+        <MeetingTicket meeting={meeting} roster={asking ? { ...roster, mine: null } : roster} now={now} mine stamping={stamping} />
         <div
           className="stub"
           role="group"
@@ -161,7 +181,24 @@ export function VoteTicket({ meeting, roster, now, stamping, onVote, onCancel }:
           onPointerCancel={() => up(false)}
         >
           <span className="paper"><i /></span>
-          {state === 'attend' && (
+          {off && state === 'attend' && (
+            <div className={stamping ? 'stub-body stub-body--new' : 'stub-body'}>
+              <span className="stub-note"><small>모임이 취소됐어요.</small><b className="played-yes">{PLAYED_TEXT.yes}</b></span>
+              <i className="punch" />
+            </div>
+          )}
+          {off && state === 'no' && (
+            <div className="stub-body">
+              {played === 'no' ? (
+                <span className="stub-note"><small>모임이 취소됐어요.</small><b>{PLAYED_TEXT.no}</b></span>
+              ) : (
+                <span className="stub-note"><b>모임이 취소됐어요.</b><small>다음에 만나요</small></span>
+              )}
+              <span className="no-stamp">취소</span>
+            </div>
+          )}
+          {asking && <p className="stub-ask"><span>모임이 취소됐어요.</span><b>{PLAYED_TEXT.ask}</b></p>}
+          {!off && state === 'attend' && (
             <div className={stamping ? 'stub-body stub-body--new' : 'stub-body'}>
               <span className="stub-field stub-field--name"><small>이름</small><b>{name}</b></span>
               <span className="stub-field"><small>참석 번호</small><b>{place.no}번</b></span>
@@ -182,7 +219,7 @@ export function VoteTicket({ meeting, roster, now, stamping, onVote, onCancel }:
               <small>{open ? '자리가 나면 입장권으로 바뀌어요' : '투표가 마감됐어요'}</small>
             </div>
           )}
-          {state === 'no' && (
+          {!off && state === 'no' && (
             <div className="stub-body">
               <span className="stub-note"><b>이번엔 쉬어요</b><small>다음에 만나요</small></span>
               <span className="no-stamp">불참</span>
@@ -190,10 +227,10 @@ export function VoteTicket({ meeting, roster, now, stamping, onVote, onCancel }:
           )}
           {state === 'none' && open && (
             <div className="stub-body">
-              <button className="pull-side pull-side--no" onClick={(e) => tap(e, () => void vote('no'))}><Arrows />불참</button>
-              <span className="grip" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</span>
+              <button className="pull-side pull-side--no" onClick={(e) => tap(e, () => void vote('no'))}><Arrows />{asking ? '안 쳤어요' : '불참'}</button>
+              {!asking && <span className="grip" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</span>}
               <button className="pull-side pull-side--yes" onClick={(e) => tap(e, () => void vote('attend'))}>
-                {roster.waitIfAttend > 0 ? '대기' : '참석'}<Arrows />
+                {asking ? '쳤어요' : roster.waitIfAttend > 0 ? '대기' : '참석'}<Arrows />
               </button>
             </div>
           )}
@@ -206,6 +243,9 @@ export function VoteTicket({ meeting, roster, now, stamping, onVote, onCancel }:
           )}
         </div>
       </div>
+      {(played === 'yes' || played === 'no') && !editing && (
+        <button className="stub-back" onClick={() => setEditing(true)}>답 바꾸기</button>
+      )}
       {open && state !== 'none' && (
         <button ref={back} className="stub-back" onClick={(e) => tap(e, () => void cancel())}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

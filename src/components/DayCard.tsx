@@ -1,10 +1,12 @@
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Meeting } from '../data/meetings'
-import { attendLine, myStatusOf } from '../data/status'
-import type { Roster } from '../data/votes'
+import { attendLine, myStatusOf, playedOf, type Played } from '../data/status'
+import { useVotes, type Roster } from '../data/votes'
 import { DAY_MS, addDate, dateParts, formatSpan, kstParts, toneOf, todayKst } from '../data/time'
 import { AttendStamp } from './AttendStamp'
 import { PersonIcon } from './Icons'
+import { PLAYED_TEXT } from './playedText'
 
 interface RowProps {
   meeting: Meeting
@@ -36,7 +38,7 @@ function MeetingRow({ meeting: m, roster, now, tag }: RowProps) {
         </span>
       </span>
       {status.kind === 'attend' ? (
-        <AttendStamp text={status.text} date={`${p.month}.${p.day}`} closed={!open} />
+        <AttendStamp text={status.text} date={`${p.month}.${p.day}`} closed={!open} played={status.played} />
       ) : (
         <span className={soon ? 'vote-status left--soon' : 'vote-status'}>
           {status.kind === 'needs' && <i className="need-dot" />}
@@ -44,6 +46,31 @@ function MeetingRow({ meeting: m, roster, now, tag }: RowProps) {
         </span>
       )}
     </span>
+  )
+}
+
+/** 취소된 모임 아래에 붙는 줄. 모임 시각이 지나면 그래도 쳤는지 묻고, 답하면 답을 보여준다. 답은 모임 화면에서 바꾼다 */
+function PlayedStrip({ meetingId, played }: { meetingId: string; played: NonNullable<Played> }) {
+  const { setPlayed } = useVotes()
+  const [busy, setBusy] = useState(false)
+  const answer = async (yes: boolean) => {
+    setBusy(true)
+    await setPlayed(meetingId, yes)
+    setBusy(false)
+  }
+  return (
+    <div className={played === 'ask' ? 'played-strip played-strip--ask' : 'played-strip'}>
+      <p>
+        <span>모임이 취소됐어요.</span>
+        {played !== 'early' && <b className={played === 'yes' ? 'played-yes' : undefined}>{PLAYED_TEXT[played]}</b>}
+      </p>
+      {played === 'ask' && (
+        <div className="btn-row">
+          <button className="btn btn--ghost" disabled={busy} onClick={() => answer(false)}>안 쳤어요</button>
+          <button className="btn btn--primary" disabled={busy} onClick={() => answer(true)}>쳤어요</button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -72,22 +99,36 @@ export function DayCard({ date, meetings, rosterOf, now }: Props) {
 
   if (!many) {
     const m = meetings[0]
-    return (
+    const played = playedOf(m, rosterOf(m), now)
+    const card = (
       <Link to={`/meetings/${m.id}`} className="vote-card day-card">
         {dateCell}
         <MeetingRow meeting={m} roster={rosterOf(m)} now={now} tag={tag} />
       </Link>
+    )
+    if (!played) return card
+    return (
+      <div className="played-card">
+        {card}
+        <PlayedStrip meetingId={m.id} played={played} />
+      </div>
     )
   }
   return (
     <div className="day-card">
       {dateCell}
       <div className="day-list">
-        {meetings.map((m, i) => (
-          <Link key={m.id} to={`/meetings/${m.id}`} className="vote-card">
-            <MeetingRow meeting={m} roster={rosterOf(m)} now={now} tag={i === 0 ? tag : null} />
-          </Link>
-        ))}
+        {meetings.map((m, i) => {
+          const played = playedOf(m, rosterOf(m), now)
+          return (
+            <Fragment key={m.id}>
+              <Link to={`/meetings/${m.id}`} className="vote-card">
+                <MeetingRow meeting={m} roster={rosterOf(m)} now={now} tag={i === 0 ? tag : null} />
+              </Link>
+              {played && <PlayedStrip meetingId={m.id} played={played} />}
+            </Fragment>
+          )
+        })}
       </div>
     </div>
   )

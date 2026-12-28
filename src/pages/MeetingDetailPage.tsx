@@ -10,6 +10,7 @@ import { useToast } from '../components/useToast'
 import { VoteTicket } from '../components/VoteTicket'
 import { useClubs } from '../data/clubs'
 import { useMeetings } from '../data/meetings'
+import { myStatusOf } from '../data/status'
 import { GUEST_NAME_MAX, type Vote } from '../data/roster'
 import { lateDefault, needsWide, useVotes, type Roster } from '../data/votes'
 import { LinkedMeetingPage } from './LinkedMeetingPage'
@@ -70,7 +71,7 @@ export function MeetingDetailPage() {
   const { id } = useParams()
   const { current } = useClubs()
   const { getMeeting, now, loading } = useMeetings()
-  const { rosterOf, attend, decline, setLateTime, cancelLateTime, registerGuest, cancelGuest } = useVotes()
+  const { rosterOf, attend, decline, setLateTime, cancelLateTime, registerGuest, cancelGuest, setPlayed } = useVotes()
   const navigate = useNavigate()
   const [lateOpen, setLateOpen] = useState(false)
   const [lateDraft, setLateDraft] = useState('')
@@ -85,7 +86,7 @@ export function MeetingDetailPage() {
   const [undo, setUndo] = useState<Vote | null>(null)
   const [toast, say] = useToast()
   const meeting = id ? getMeeting(id) : null
-  const attending = !!meeting && rosterOf(meeting).place.state === 'attend'
+  const attending = !!meeting && myStatusOf(meeting, rosterOf(meeting)).kind === 'attend'
 
   useEffect(() => {
     if (!stamping) return
@@ -183,13 +184,17 @@ export function MeetingDetailPage() {
           setAsking(true)
           return false
         }}
+        onPlayed={(played) => {
+          setStamping(played)
+          return setPlayed(meeting.id, played)
+        }}
       />
 
       {toast && <div role="status" className="alert alert--ok toast">{toast}</div>}
 
       <div className="section detail">
-        {roster.canceled && (
-          <div className="alert alert--warn">최소 {meeting.minPeople}명을 채우지 못해 모임이 취소됐어요.</div>
+        {roster.canceled === 'few' && (
+          <div className="alert alert--warn">최소 {meeting.minPeople}명을 채우지 못했어요.</div>
         )}
         {ready && <div className="alert alert--plain">아직 투표가 시작되지 않았어요. 회원에게는 열리기 전까지 보이지 않아요.</div>}
         {roster.canceledMe && (

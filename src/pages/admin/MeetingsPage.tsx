@@ -17,6 +17,7 @@ const TABS: { status: MeetingStatus; label: string }[] = [
 const time = (iso: string) => new Date(iso).getTime()
 
 function dueText(m: Meeting, now: number): string {
+  if (m.canceledAt) return '취소됨'
   if (m.status === 'closed') return `${formatKstDay(m.closesAt)} 마감됨`
   const [iso, verb] = m.status === 'ready' ? [m.opensAt, '열림'] : [m.closesAt, '마감']
   const at = kstParts(iso)

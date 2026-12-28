@@ -639,6 +639,19 @@ a.btn { text-decoration: none; }
 .stamp text { font-family: inherit; font-weight: 800; text-anchor: middle; }
 .stamp-ink { position: absolute; width: 0; height: 0; }
 
+/* 취소된 모임 아래에 붙는 줄 */
+.played-card { overflow: hidden; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
+.played-card .day-card { border-radius: 0; box-shadow: none; }
+.played-strip { margin: 0 14px; padding: 10px 0 12px; border-top: 2px dashed var(--color-neutral-300); font-size: 15px; }
+.played-strip--ask { font-size: 16px; }
+.played-strip p, .stub-ask { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; color: var(--color-neutral-700); }
+.played-strip b, .stub-ask b { color: var(--color-text); }
+.played-strip b.played-yes, .stub-note b.played-yes { color: #1f7a3d; }
+.played-strip .btn-row { margin-top: 10px; }
+.played-strip .btn { min-height: 48px; }
+.day-list .played-strip { margin-left: 4px; }
+.day-list .played-strip + .vote-card { border-top: 1.5px solid var(--day-line); }
+
 /* 폭이 좁은 휴대폰에서 글자가 겹치거나 줄이 바뀌지 않게 한다 */
 @media (max-width: 379px) {
   .home { padding: 0 14px; }
@@ -798,6 +811,13 @@ a.btn { text-decoration: none; }
   flex: none; padding: 4px 12px; border: 3px double #59604f; border-radius: 8px; color: #59604f;
   font-size: 21px; line-height: 1.35; font-weight: 800; letter-spacing: 0.12em; text-indent: 0.12em; transform: rotate(-7deg);
 }
+/* 취소된 모임의 표. 위에 묻는 말이 있고 그 아래 글자를 당기거나 눌러 답한다 */
+.vote-ticket--ask .stub { height: 134px; }
+.vote-ticket--ask .stub-body { top: 58px; bottom: 8px; }
+.vote-ticket--ask .pull-side { white-space: nowrap; }
+.stub-ask { position: absolute; top: 24px; left: 12px; right: 12px; font-size: 16px; }
+.vote-ticket--off .stub-note small { font-size: 15px; }
+.vote-ticket--off .stub-note b { font-size: 20px; white-space: nowrap; }
 /* 다녀온 모임의 표에 뚫린 구멍 */
 .punch {
   flex: none; width: 24px; height: 24px; border-radius: 999px; background: var(--color-bg);
@@ -1123,6 +1143,7 @@ a.btn { text-decoration: none; }
   .pull-arrows { width: 36px; }
   .stub-body:has(.punch) .barcode { display: none; }
   .stub-body:has(.punch) .punch { margin-left: auto; }
+  .vote-ticket--off .stub-note b { font-size: 18px; }
 }
 @media (max-width: 339px) {
   .ticket .card-due { font-size: 13px; letter-spacing: -0.6px; }
