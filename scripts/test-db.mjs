@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 const config = readFileSync(new URL('../src/config.ts', import.meta.url), 'utf8')
 const ref = /https:\/\/([a-z0-9]+)\.supabase\.co/.exec(config)[1]
 let totalFailed = 0
-for (const file of ['rules_test.sql', 'push_test.sql', 'moved_test.sql', 'notes_test.sql', 'canceled_test.sql']) {
+for (const file of ['rules_test.sql', 'push_test.sql', 'moved_test.sql', 'notes_test.sql', 'canceled_test.sql', 'games_test.sql']) {
 console.log(`\n${file}`)
 const query = readFileSync(new URL(`../supabase/tests/${file}`, import.meta.url), 'utf8')
 

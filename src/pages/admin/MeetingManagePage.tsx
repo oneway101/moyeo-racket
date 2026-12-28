@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Confirm } from '../../components/Confirm'
+import { DrawCard } from '../../components/DrawFields'
 import { MeetingNoticeEditor } from '../../components/MeetingNotice'
 import { MeetingTicket } from '../../components/MeetingTicket'
 import { MemberName } from '../../components/MemberName'
@@ -117,6 +118,8 @@ export function MeetingManagePage() {
         )}
 
         <MeetingNoticeEditor meeting={meeting} now={now} onSaved={() => say('공지를 저장했어요')} />
+
+        {!roster.canceled && <DrawCard key={meeting.id} meeting={meeting} attending={roster.attend.length} />}
 
         {roster.canceled === 'admin' && <div className="alert alert--warn">운영진이 취소한 모임이에요. ··· 메뉴에서 되돌릴 수 있어요.</div>}
         {roster.canceled === 'few' && (

@@ -10,6 +10,7 @@ import { FirstVisitGuide } from './components/FirstVisitGuide'
 import { ErrorToast } from './components/ErrorToast'
 import { Splash } from './components/Splash'
 import { AdminPage } from './pages/AdminPage'
+import { GamesPage } from './pages/GamesPage'
 import { HomePage } from './pages/HomePage'
 import { LinkedMeetingPage } from './pages/LinkedMeetingPage'
 import { LoginPage } from './pages/LoginPage'
@@ -23,6 +24,7 @@ import { ClubNewPage } from './pages/club/ClubNewPage'
 import { ClubPendingPage } from './pages/club/ClubPendingPage'
 import { ClubsPage } from './pages/club/ClubsPage'
 import { ClubSettingsPage } from './pages/admin/ClubSettingsPage'
+import { DrawEditPage } from './pages/admin/DrawEditPage'
 import { MeetingFormPage } from './pages/admin/MeetingFormPage'
 import { MeetingManagePage } from './pages/admin/MeetingManagePage'
 import { MeetingsPage } from './pages/admin/MeetingsPage'
@@ -57,10 +59,12 @@ function Screens() {
           <Route path="/me" element={<MyInfoPage />} />
           <Route path="/record" element={<RecordPage key={current?.id} />} />
           <Route path="/meetings/:id" element={<MeetingDetailPage />} />
+          <Route path="/meetings/:id/games" element={<GamesPage />} />
           <Route path="/admin" element={isAdmin ? <AdminPage /> : <Navigate to="/" replace />} />
           <Route path="/admin/meetings" element={isAdmin ? <MeetingsPage /> : <Navigate to="/" replace />} />
           <Route path="/admin/meetings/new" element={isAdmin ? <MeetingFormPage key="new" /> : <Navigate to="/" replace />} />
           <Route path="/admin/meetings/:id" element={isAdmin ? <MeetingManagePage /> : <Navigate to="/" replace />} />
+          <Route path="/admin/meetings/:id/games" element={isAdmin ? <DrawEditPage /> : <Navigate to="/" replace />} />
           <Route path="/admin/meetings/:id/edit" element={isAdmin ? <MeetingFormPage key="edit" /> : <Navigate to="/" replace />} />
           <Route path="/admin/regular" element={isAdmin ? <RegularPage /> : <Navigate to="/" replace />} />
           <Route path="/admin/regular/:tid/edit" element={isAdmin ? <MeetingFormPage key="regular-edit" /> : <Navigate to="/" replace />} />

@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Confirm } from '../../components/Confirm'
+import { DrawFields, DrawPreview } from '../../components/DrawFields'
 import { Hero } from '../../components/Hero'
 import { Splash } from '../../components/Splash'
 import {
   CAPACITY_MAX, OPEN_DAYS_MAX, PLACE_MAX, TITLE_MAX, useMeetings,
   type CloseRule, type Meeting, type OpenRule, type Template,
 } from '../../data/meetings'
+import { repeatedNames, type DrawSettings } from '../../data/draw'
 import { dateOfCount, offsetText, repeatLabel, upcomingDates, withFirstDate, type RepeatRule } from '../../data/recurrence'
 import { addDate, addDays, formatKst, kstParts, kstToIso, todayKst } from '../../data/time'
 import { useVotes } from '../../data/votes'
@@ -25,7 +27,7 @@ const CLOSE_OPTIONS: { rule: CloseRule; label: string }[] = [
 /** 다른 모임과 겹치는지 며칠 앞까지 볼지 */
 const OVERLAP_DAYS = 56
 
-interface Form {
+interface Form extends DrawSettings {
   title: string
   date: string
   time: string
@@ -75,6 +77,7 @@ function extraRule(t: Template): RepeatRule {
 
 function initialForm(m: Meeting | null, t: Template | null, regular: boolean): Form {
   const extra = {
+    gamesOn: m?.gamesOn ?? false, courts: m?.courts ?? 3, courtNames: m?.courtNames ?? null,
     regular: !!t || regular, rule: t ? extraRule(t) : { repeat: 'weekly' as const, every: 1, weekdays: [], nths: [] },
     endMode: (t?.endDate ? 'date' : 'none') as EndMode, endDate: t?.endDate ?? '', endCount: '10', skips: [], drops: [],
     openTimeOf: t ? voteTimeOf(t.firstAt, t.openOffset) : { days: 7, at: 'same' },
@@ -253,15 +256,20 @@ function MeetingForm() {
 
   const ready =
     f.title.trim().length > 0 && !!at && !!opensAt && !!closesAt && !minError && !capError && !timeError &&
-    !endError && !(f.regular && f.endMode !== 'none' && !endDate)
+    !endError && !(f.regular && f.endMode !== 'none' && !endDate) &&
+    !(f.gamesOn && f.courtNames && repeatedNames(f.courtNames).length > 0)
 
   const submit = async () => {
     if (!ready || !at || !opensAt || !closesAt || busy) return
     setBusy(true)
+    // 꺼 두었으면 번호가 겹쳐 있어도 저장이 막히지 않게 지운다
+    const draw: DrawSettings = {
+      gamesOn: f.gamesOn, courts: f.courts, courtNames: f.courtNames && repeatedNames(f.courtNames).length === 0 ? f.courtNames : null,
+    }
     const input = {
       title: f.title.trim(), at, place: f.place.trim(), capacity: cap, minPeople: minP,
       openRule: f.openRule, opensAt, closeRule: f.closeRule, closesAt,
-      guestAllowed: f.guestOn, guestInCapacity: guestCapOn,
+      guestAllowed: f.guestOn, guestInCapacity: guestCapOn, ...draw,
     }
     if (f.regular) {
       const regularInput = {
@@ -269,7 +277,7 @@ function MeetingForm() {
         place: input.place, capacity: cap, minPeople: minP,
         openRule: ruleOf<OpenRule>(f.openTimeOf, [14, 7, 3, 1]), openOffset: t(at) - t(opensAt),
         closeRule: ruleOf<CloseRule>(f.closeTimeOf, [1, 3, 5]), closeOffset: t(at) - t(closesAt),
-        guestAllowed: f.guestOn, guestInCapacity: guestCapOn,
+        guestAllowed: f.guestOn, guestInCapacity: guestCapOn, ...draw,
         skips: overlaps.map((o) => o.date).filter((d) => f.skips.includes(d)),
       }
       const saved = template ? await updateTemplate(template.id, regularInput) : await createTemplate(regularInput)
@@ -495,6 +503,11 @@ function MeetingForm() {
               <span />
             </button>
           </div>
+        </div>
+
+        <div className="card form-card">
+          <DrawFields value={f} note={f.regular ? '회차마다 따로 켜고 끌 수도 있어요' : '이 모임에만 적용돼요'} onChange={set} />
+          {f.gamesOn && <DrawPreview courts={f.courts} />}
         </div>
 
         <button type="submit" className="btn btn--primary" disabled={!ready || busy}>
