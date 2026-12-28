@@ -1,5 +1,7 @@
 const INK = 'stamp-ink'
-const STAR = 'M36 3Q40 32 69 36Q40 40 36 69Q32 40 3 36Q32 32 36 3Z'
+const STAR = 'M33 15.1L42.1 27.5L56.7 32.3L47.7 44.8L47.7 60.2L33 55.5L18.3 60.2L18.3 44.8L9.3 32.3L23.9 27.5Z'
+/** 큰 별 둘레의 작은 반짝임 세 개 */
+const SPARKLES = 'M63 2Q64.4 10.6 73 12Q64.4 13.4 63 22Q61.6 13.4 53 12Q61.6 10.6 63 2ZM8 8Q8.8 13.2 14 14Q8.8 14.8 8 20Q7.2 14.8 2 14Q7.2 13.2 8 8ZM66 56.5Q66.8 61.2 71.5 62Q66.8 62.8 66 67.5Q65.2 62.8 60.5 62Q65.2 61.2 66 56.5Z'
 
 /** 도장의 잉크 번짐. 화면에 한 번만 그려 두면 모든 도장이 같이 쓴다 */
 export function StampInk() {
@@ -32,7 +34,10 @@ export function AttendStamp({ text, date, closed, played }: Props) {
   if (played) {
     return (
       <svg className="star-mark" viewBox="0 0 72 72" role="img" aria-label={text}>
-        <path d={STAR} fill="currentColor" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+        <g fill="currentColor" stroke="currentColor" strokeLinejoin="round">
+          <path d={STAR} strokeWidth="7.7" />
+          <path d={SPARKLES} strokeWidth="1.5" />
+        </g>
       </svg>
     )
   }
