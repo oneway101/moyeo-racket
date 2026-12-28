@@ -57,7 +57,7 @@ export function HomePage() {
   const on = (date: string) => byDate.get(date) ?? []
   const hasNeeds = (date: string) => on(date).some((m) => myStatusOf(m, rosterOf(m)).kind === 'needs')
 
-  // 취소된 모임에서 그래도 친 날은 하트로 남는다. 같은 날 참석한 모임이 있으면 공을 보여준다
+  // 취소된 모임에서 그래도 친 날은 노란 별로 남는다. 같은 날 참석한 모임이 있으면 공을 보여준다
   const markOf = (date: string) => {
     const mine = on(date).map((m) => myStatusOf(m, rosterOf(m))).filter((s) => s.kind === 'attend')
     return mine.length === 0 ? null : mine.every((s) => s.played) ? 'played' : 'attend'

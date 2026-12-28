@@ -20,7 +20,7 @@ export function MeetingTicket({ meeting: m, roster, now, mine, stamping }: Props
   const at = kstParts(m.at)
   const status = myStatusOf(m, roster)
   const attending = mine && status.kind === 'attend'
-  const classes = ['ticket', 'day-card', attending && 'ticket--attend', attending && stamping && 'ticket--stamping']
+  const classes = ['ticket', 'day-card', attending && 'ticket--attend', attending && stamping && !status.played && 'ticket--stamping']
 
   return (
     <div className={classes.filter(Boolean).join(' ')}>
