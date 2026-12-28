@@ -247,6 +247,15 @@ test.describe.serial('모여라켓', () => {
     await expect(admin.locator('.meeting-row', { hasText: '토요 정기' })).toHaveCount(0)
   })
 
+  test('내 기록: 하단 메뉴에서 열리고, 참석률 랭킹을 월별과 년별로 바꿔 본다', async () => {
+    await m1.goto('/')
+    await m1.getByRole('link', { name: '내 기록' }).click()
+    await expect(m1.locator('.month-line')).toHaveAttribute('aria-label', /번/)
+    await expect(m1.locator('.chest')).toHaveAttribute('aria-label', /별 100개 중 \d+개/)
+    await m1.getByRole('button', { name: '년별' }).click()
+    await expect(m1.locator('.record-when b')).toHaveText(`${kstDate(0).slice(0, 4)}년`)
+  })
+
   test('내 정보: 별명을 바꾸면 명단에 반영되고, 알림 설정은 서버에 저장된다', async () => {
     await m1.goto('/me')
     await m1.getByRole('button', { name: '이 클럽에서 쓰는 별명 바꾸기' }).click()

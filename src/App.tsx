@@ -15,6 +15,7 @@ import { LinkedMeetingPage } from './pages/LinkedMeetingPage'
 import { LoginPage } from './pages/LoginPage'
 import { MeetingDetailPage } from './pages/MeetingDetailPage'
 import { MyInfoPage } from './pages/MyInfoPage'
+import { RecordPage } from './pages/RecordPage'
 import { ClubEnterPage } from './pages/club/ClubEnterPage'
 import { ClubInvitePage } from './pages/club/ClubInvitePage'
 import { ClubJoinPage } from './pages/club/ClubJoinPage'
@@ -54,6 +55,7 @@ function Screens() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/me" element={<MyInfoPage />} />
+          <Route path="/record" element={<RecordPage key={current?.id} />} />
           <Route path="/meetings/:id" element={<MeetingDetailPage />} />
           <Route path="/admin" element={isAdmin ? <AdminPage /> : <Navigate to="/" replace />} />
           <Route path="/admin/meetings" element={isAdmin ? <MeetingsPage /> : <Navigate to="/" replace />} />

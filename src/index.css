@@ -1176,3 +1176,57 @@ a.btn { text-decoration: none; }
   padding: 14px 18px; border-radius: var(--radius-md); background: var(--color-neutral-900); color: #fff;
   font-size: 16px; font-weight: 700; box-shadow: var(--shadow-lg); text-wrap: pretty;
 }
+
+/* 내 기록 */
+.record-head { position: relative; margin-top: 2px; font-size: 17px; font-weight: 600; }
+.month-line { position: relative; display: block; width: 100%; aspect-ratio: 350 / 186; overflow: visible; }
+.month-line text { fill: #e8f5ea; font-size: 15px; font-weight: 600; text-anchor: middle; }
+.month-line .month-line-count { font-size: 17px; font-weight: 700; }
+.month-line-now text { fill: #fff; font-weight: 800; }
+.month-line .month-line-now .month-line-count { font-size: 22px; font-weight: 800; }
+.record-card { gap: 0; }
+.record-card h2 { font-size: 19px; line-height: 1.3; white-space: nowrap; }
+.record-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.record-unit { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; width: 148px; padding: 4px; border-radius: 14px; background: var(--color-neutral-200); }
+.record-unit button { min-height: 44px; padding: 0; border: none; border-radius: 11px; background: transparent; color: var(--color-neutral-800); font-size: 16px; font-weight: 700; cursor: pointer; }
+.record-unit button[aria-pressed='true'] { background: var(--color-accent-600); color: #fff; }
+.record-when { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0 6px; font-size: 19px; }
+.record-when b { min-width: 128px; text-align: center; font-weight: 800; }
+.record-when button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: none; border-radius: 999px; background: transparent; color: var(--color-accent-600); cursor: pointer; }
+.record-when button:disabled { opacity: .25; cursor: default; }
+.record-mine { display: flex; justify-content: center; gap: 26px; margin: 2px 0 12px; padding: 14px; border-radius: var(--radius-lg); background: var(--color-accent-100); }
+.record-mine div { text-align: center; color: var(--color-neutral-800); font-size: 15px; font-weight: 600; }
+.record-mine b { display: block; color: var(--color-accent-800); font-size: 38px; line-height: 1.1; font-weight: 800; }
+.record-rank { list-style: none; margin: 0; padding: 0; }
+.record-rank li { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; min-height: 52px; font-size: 18px; font-weight: 600; }
+.record-rank li + li { border-top: 1px solid var(--color-neutral-200); }
+.record-rank li > b { color: var(--color-neutral-700); }
+.record-rank li > span { min-width: 0; overflow-wrap: anywhere; }
+.record-rank em { color: var(--color-accent-800); font-style: normal; font-weight: 800; }
+.record-rank .record-me { margin: 4px -10px 0; padding: 0 10px; border: none; border-radius: 12px; background: var(--color-accent-2-200); }
+.record-rank .record-me + li { border-top: none; }
+.record-none { padding: 22px 0; text-align: center; color: var(--color-neutral-700); font-size: 17px; }
+.record-count { color: var(--color-neutral-800); font-size: 16px; font-weight: 600; white-space: nowrap; }
+.record-count b { color: var(--color-accent-800); font-size: 26px; }
+.record-say { text-align: center; color: var(--color-neutral-800); word-break: keep-all; }
+.record-say b { display: block; color: var(--color-accent-800); font-size: 18px; }
+.chest { display: block; width: 100%; max-width: 340px; margin: 6px auto 4px; }
+.chest-tick { fill: #dbe3d1; stroke: #dbe3d1; stroke-width: 4.6; stroke-linecap: round; transform-box: fill-box; transform-origin: center; }
+.chest-tick--on { fill: #ffd43b; stroke: #f5c518; }
+.chest-box, .chest-lid { transform-box: fill-box; transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .chest-box { animation: chest-knock 4.5s ease-in-out infinite; }
+  .chest--full .chest-box { animation: chest-shake .28s linear infinite; }
+  .chest--full .chest-lid { animation: chest-lid .56s ease-in-out infinite alternate; }
+  .chest-tick--new { animation: chest-star .8s .3s cubic-bezier(.3, 1.6, .5, 1) both; }
+}
+@keyframes chest-knock { 0%, 86%, 100% { transform: none; } 89% { transform: rotate(-1.6deg); } 92% { transform: rotate(1.6deg); } 95% { transform: rotate(-1deg); } }
+@keyframes chest-shake { 0%, 100% { transform: rotate(-1.4deg); } 50% { transform: rotate(1.4deg) translateY(-2px); } }
+@keyframes chest-lid { to { transform: translateY(-5px); } }
+@keyframes chest-star { 0% { opacity: 0; transform: scale(5) rotate(-120deg); } }
+@media (max-width: 359px) {
+  .record-unit { width: 116px; }
+  .record-unit button { font-size: 15px; }
+  .record-mine { gap: 18px; }
+  .record-mine b { font-size: 32px; }
+}
