@@ -2,22 +2,78 @@
 -- 운영진이 대진표 손보기에서 다시 만들면 그때 고른 시드를 그대로 쓴다.
 
 alter table public.meetings add column seeds_by_hand boolean not null default false;
+-- 시드인지 아닌지만 적던 칸을 몇 번 시드인지로 바꾼다. 시드가 아니면 비어 있다
+alter table public.game_players
+  alter column seed drop default,
+  alter column seed drop not null,
+  alter column seed type int using case when seed then 1 end;
+alter table public.game_players add check (seed > 0);
 
--- 같은 클럽의 다른 모임에서 4게임 이상 치고 절반 이상 이긴 회원을 승률, 게임당 득실차 순으로 고른다.
+-- 0011과 같다. 시드 번호를 무작위 대신 순서대로 준다
+create or replace function public.build_draw(p_meeting uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  delete from games where meeting_id = p_meeting;
+  update game_players set grp = null, slot = null where meeting_id = p_meeting;
+  select count(*) into n from game_players where meeting_id = p_meeting and not out;
+  if n < 4 then return; end if;
+
+  -- 먼저 '조-번호'로 적어 두고 라운드에 놓는다. 여러 조면 번갈아 놓는다
+  insert into games (meeting_id, grp, no, a1, a2, b1, b2)
+  select p_meeting, d.grp, row_number() over (order by t.i, d.grp),
+    d.grp || '-' || substr(t.g, 1, 1), d.grp || '-' || substr(t.g, 2, 1), d.grp || '-' || substr(t.g, 3, 1), d.grp || '-' || substr(t.g, 4, 1)
+  from draw_groups(n) d, unnest(draw_table(d.size)) with ordinality t (g, i);
+  perform pack_games(p_meeting);
+
+  -- 1번 시드부터 순서대로 표의 시드 번호를 받는다. 여러 조면 1번은 1조, 2번은 2조처럼 돌아가며 들어간다. 늦게 오는 사람은 첫 게임이 늦은 번호를 받고, 나머지는 무작위다
+  with slots as (
+    select d.grp, i as slot, substr('123456789ABCDEFG', i, 1) as mark, nullif(position(substr('123456789ABCDEFG', i, 1) in draw_seeds(d.size)), 0) as seed_no
+    from draw_groups(n) d, generate_series(1, d.size) i
+  ), seeds as (
+    select person, row_number() over (order by seed) as rn from game_players where meeting_id = p_meeting and not out and seed is not null
+  ), seed_slots as (
+    select s.grp, s.slot, row_number() over (order by s.seed_no, s.grp) as rn from slots s where s.seed_no is not null
+  ), taken as (
+    select p.person, s.grp, s.slot from seeds p join seed_slots s using (rn)
+  ), rest as (
+    select p.person, row_number() over (order by (p.late_time is null), p.late_time desc, random()) as rn
+    from game_players p where p.meeting_id = p_meeting and not p.out and not exists (select 1 from taken t where t.person = p.person)
+  ), rest_slots as (
+    select s.grp, s.slot, row_number() over (order by (
+      select min(g.round) from games g where g.meeting_id = p_meeting and s.grp || '-' || s.mark in (g.a1, g.a2, g.b1, g.b2)
+    ) desc, random()) as rn
+    from slots s where not exists (select 1 from taken t where t.grp = s.grp and t.slot = s.slot)
+  )
+  update game_players p set grp = x.grp, slot = x.slot
+  from (select * from taken union all select r.person, s.grp, s.slot from rest r join rest_slots s using (rn)) x
+  where p.meeting_id = p_meeting and p.person = x.person;
+
+  update games g set a1 = who.names[1], a2 = who.names[2], b1 = who.names[3], b2 = who.names[4]
+  from (
+    select g2.id, array(
+      select p.person from unnest(array[g2.a1, g2.a2, g2.b1, g2.b2]) with ordinality t (mark, i)
+      join game_players p on p.meeting_id = p_meeting and p.grp || '-' || substr('123456789ABCDEFG', p.slot, 1) = t.mark order by t.i
+    ) as names
+    from games g2 where g2.meeting_id = p_meeting
+  ) who where g.id = who.id;
+end $$;
+
+-- 같은 클럽의 다른 모임에서 4게임 이상 치고 절반 이상 이긴 회원을 승률, 게임당 득실차 순으로 1번 시드부터 정한다.
 -- 잘 치는 사람끼리 파트너가 되지 않게 하려는 것이라, 자리가 남아도 절반을 못 이긴 사람은 시드로 두지 않는다.
 -- 기록이 없는 사람과 게스트, 그날 더한 사람은 고르지 않는다. 취소했거나 대진표를 끈 모임의 점수는 세지 않는다
 create function public.pick_seeds(p_meeting uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare n int; seeds_max int; club uuid;
 begin
-  update game_players set seed = false where meeting_id = p_meeting and seed;
+  update game_players set seed = null where meeting_id = p_meeting and seed is not null;
   select club_id into club from meetings where id = p_meeting;
   select count(*) into n from game_players where meeting_id = p_meeting and not out;
   if n < 6 then return; end if;
   select sum(length(draw_seeds(size))) into seeds_max from draw_groups(n);
-  update game_players p set seed = true
+  update game_players p set seed = best.no
   from (
-    select t.person
+    select t.person, row_number() over (order by avg((t.mine > t.theirs)::int) desc, avg(t.mine - t.theirs) desc, random()) as no
     from meetings m
     join games g on g.meeting_id = m.id and g.sa is not null
     cross join lateral (values (g.a1, g.sa, g.sb), (g.a2, g.sa, g.sb), (g.b1, g.sb, g.sa), (g.b2, g.sb, g.sa)) t (person, mine, theirs)
@@ -25,7 +81,7 @@ begin
     where m.club_id = club and m.id <> p_meeting and m.games_on and m.canceled_at is null
     group by t.person
     having count(*) >= 4 and count(*) filter (where t.mine > t.theirs) * 2 >= count(*)
-    order by avg((t.mine > t.theirs)::int) desc, avg(t.mine - t.theirs) desc, random()
+    order by no
     limit seeds_max
   ) best
   where p.meeting_id = p_meeting and p.person = best.person;
@@ -61,7 +117,7 @@ begin
   perform build_draw(p_meeting);
 end $$;
 
--- 0011과 같다. 운영진이 시드를 직접 골랐다고 적어 둔다
+-- 0011과 같다. seed는 몇 번 시드인지이고, 운영진이 시드를 직접 골랐다고 적어 둔다
 create or replace function public.remake_draw(p_meeting uuid, p_people jsonb) returns void
 language plpgsql security definer set search_path = public as $$
 declare m meetings; n int; seeds int; seeds_max int;
@@ -72,17 +128,17 @@ begin
   if jsonb_typeof(p_people) is distinct from 'array' or jsonb_array_length(p_people) > 1000 then perform fail('다시 시도해 주세요'); end if;
 
   update game_players g set out = coalesce((x->>'out')::boolean, false),
-    seed = coalesce((x->>'seed')::boolean, false) and not coalesce((x->>'out')::boolean, false)
+    seed = case when not coalesce((x->>'out')::boolean, false) then (x->>'seed')::int end
   from jsonb_array_elements(p_people) x where g.meeting_id = p_meeting and g.person = x->>'person';
   if exists (select 1 from jsonb_array_elements(p_people) x
              where x->>'person' is null and char_length(btrim(coalesce(x->>'name', ''))) not between 1 and 10) then
     perform fail('이름은 1자 이상 10자 이하로 적어 주세요');
   end if;
   insert into game_players (meeting_id, person, name, seed)
-  select p_meeting, 'add:' || gen_random_uuid(), btrim(x->>'name'), coalesce((x->>'seed')::boolean, false)
+  select p_meeting, 'add:' || gen_random_uuid(), btrim(x->>'name'), (x->>'seed')::int
   from jsonb_array_elements(p_people) x where x->>'person' is null and not coalesce((x->>'out')::boolean, false);
 
-  select count(*), count(*) filter (where seed) into n, seeds from game_players where meeting_id = p_meeting and not out;
+  select count(*), count(*) filter (where seed is not null) into n, seeds from game_players where meeting_id = p_meeting and not out;
   if n < 4 then perform fail('4명부터 만들 수 있어요'); end if;
   select sum(length(draw_seeds(size))) into seeds_max from draw_groups(n);
   if seeds > seeds_max then perform fail('시드가 너무 많아요'); end if;

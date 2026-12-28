@@ -17,7 +17,8 @@ export interface DrawEdit {
   id: string | null
   name: string
   out: boolean
-  seed: boolean
+  /** 몇 번 시드인지. 시드가 아니면 null */
+  seed: number | null
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -63,7 +64,7 @@ export function useDraw(meeting: Meeting | null): Draw | null {
         // 코트 그림이 좁아서 별명은 이름이 같은 사람이 있을 때만 붙인다
         name: people.filter((p) => p.name === name).length > 1 ? displayName(name, nick) : name,
         isMe: r.user_id === myId, guestOf: r.guest_of, added: r.person.startsWith('add:'),
-        out: r.out, seed: r.seed, group: r.grp ?? 0,
+        out: r.out, seed: r.seed ?? null, group: r.grp ?? 0,
       })),
       games: rows.games.map((r) => ({
         id: r.id, group: r.grp, round: r.round, court: r.court, a: [r.a1, r.a2], b: [r.b1, r.b2],

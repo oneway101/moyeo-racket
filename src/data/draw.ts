@@ -32,7 +32,8 @@ export interface Player {
   added: boolean
   /** 운영진이 뺐는지 */
   out: boolean
-  seed: boolean
+  /** 몇 번 시드인지. 시드가 아니면 null */
+  seed: number | null
   /** 몇 조인지. 뺀 사람은 0 */
   group: number
 }

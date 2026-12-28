@@ -16,7 +16,7 @@ begin
   values (club, '표', now() + interval '1 day', 'custom', now() - interval '5 days', 'custom', now() - interval '1 hour', 1) returning id into big;
   for n in 4..36 loop
     insert into game_players (meeting_id, person, name, seed, late_time)
-      select big, i::text, i::text, i <= case when n < 6 then 0 when n > 16 then 4 else 2 end, case when i = n then '10:00' end from generate_series(1, n) i;
+      select big, i::text, i::text, case when i <= (case when n < 6 then 0 when n > 16 then 4 else 2 end) then i end, case when i = n then '10:00' end from generate_series(1, n) i;
     for c in 1..8 loop
       continue when n > 16 and c not in (3, 4, 6);
       update meetings set courts = c where id = big;
@@ -30,9 +30,9 @@ begin
         or (select max(court) from games where meeting_id = big) > c then bad := bad || format('court %s/%s ', n, c); end if;
       if n <= 16 and (select max(round) from games where meeting_id = big) <> ceil(k::numeric / least(c, n / 4)) then bad := bad || format('round %s/%s ', n, c); end if;
       if exists (select 1 from games g2 join game_players p on p.meeting_id = big and p.person = g2.a1 join game_players q on q.meeting_id = big and q.person = g2.a2
-                 where g2.meeting_id = big and p.seed and q.seed)
+                 where g2.meeting_id = big and p.seed > 0 and q.seed > 0)
         or exists (select 1 from games g2 join game_players p on p.meeting_id = big and p.person = g2.b1 join game_players q on q.meeting_id = big and q.person = g2.b2
-                 where g2.meeting_id = big and p.seed and q.seed) then bad := bad || format('seed %s/%s ', n, c); end if;
+                 where g2.meeting_id = big and p.seed > 0 and q.seed > 0) then bad := bad || format('seed %s/%s ', n, c); end if;
       -- 1라운드에 쉬는 자리가 있으면 늦게 오는 사람이 받는다
       if n - 4 * least(c, n / 4) > 6 and exists (select 1 from games where meeting_id = big and round = 1 and n::text in (a1, a2, b1, b2)) then bad := bad || format('late %s/%s ', n, c); end if;
     end loop;
@@ -100,12 +100,12 @@ begin
 
   -- 손보기: 한 사람 빼고 한 사람 더하고 시드 둘
   begin perform remake_draw(mt, jsonb_build_array(jsonb_build_object('name', '열한글자가넘는긴이름입니다'))); log := log || 'FAIL long-name; '; exception when others then log := log || 'ok long-name; '; end;
-  begin perform remake_draw(mt, (select jsonb_agg(jsonb_build_object('person', person, 'seed', true)) from game_players where meeting_id = mt)); log := log || 'FAIL many-seeds; '; exception when others then log := log || 'ok seed-limit; '; end;
+  begin perform remake_draw(mt, (select jsonb_agg(jsonb_build_object('person', person, 'seed', 1)) from game_players where meeting_id = mt)); log := log || 'FAIL many-seeds; '; exception when others then log := log || 'ok seed-limit; '; end;
   begin perform remake_draw(mt, (select jsonb_agg(jsonb_build_object('person', person, 'out', true)) from game_players where meeting_id = mt)); log := log || 'FAIL nobody; '; exception when others then log := log || 'ok four-needed; '; end;
   select count(*) into n from games where id = g.id and sa = 5; log := log || case when n = 1 then 'ok refused-keeps-all; ' else 'FAIL refused; ' end;
-  perform remake_draw(mt, jsonb_build_array(jsonb_build_object('person', u[7], 'out', true), jsonb_build_object('person', u[2], 'seed', true), jsonb_build_object('person', u[3], 'seed', true), jsonb_build_object('name', '갑자기')));
+  perform remake_draw(mt, jsonb_build_array(jsonb_build_object('person', u[7], 'out', true), jsonb_build_object('person', u[2], 'seed', 2), jsonb_build_object('person', u[3], 'seed', 1), jsonb_build_object('name', '갑자기')));
   select count(*), count(sa) into n, k from games where meeting_id = mt; log := log || case when n = 9 and k = 0 then 'ok remade; ' else format('FAIL remade %s %s; ', n, k) end;
-  select string_agg(slot::text, ',' order by slot) into t from game_players where meeting_id = mt and seed; log := log || case when t = '1,4' then 'ok seed-slots; ' else 'FAIL seed-slots ' || coalesce(t, '-') || '; ' end;
+  select string_agg(array_position(u, user_id) || '-' || slot, ',' order by seed) into t from game_players where meeting_id = mt and seed is not null; log := log || case when t = '3-1,2-4' then 'ok seed-slots-in-order; ' else 'FAIL seed-slots ' || coalesce(t, '-') || '; ' end;
   begin perform set_score(g.id, 6, 0); log := log || 'FAIL stale; '; exception when others then log := log || 'ok old-game-refused; '; end;
   perform set_config('request.jwt.claims', json_build_object('sub', u[2], 'role', 'authenticated')::text, true);
   begin perform remake_draw(mt, '[]'); log := log || 'FAIL member-remake; '; exception when others then log := log || 'ok member-cannot-remake; '; end;
@@ -156,20 +156,20 @@ begin
   -- 앞의 시험에서 적힌 점수가 섞이지 않게 다른 모임은 끈다
   update meetings set games_on = false where club_id = club and id not in (big, soon);
   perform ensure_draw(soon);
-  select string_agg(array_position(u, user_id)::text, ',' order by array_position(u, user_id)) into t from game_players where meeting_id = soon and seed;
+  select string_agg(array_position(u, user_id)::text, ',' order by seed) into t from game_players where meeting_id = soon and seed is not null;
   log := log || case when t = '1,2,3' then 'ok seeds-from-record; ' else 'FAIL seeds ' || coalesce(t, '-') || '; ' end;
-  select count(*) into n from game_players where meeting_id = soon and seed and slot in (1, 5, 8, 9); log := log || case when n = 3 then 'ok seeds-get-seed-slots; ' else 'FAIL seed slots; ' end;
+  select string_agg(slot::text, ',' order by seed) into t from game_players where meeting_id = soon and seed is not null; log := log || case when t = '1,5,8' then 'ok seeds-get-seed-slots; ' else 'FAIL seed slots; ' end;
   delete from votes where meeting_id = soon and user_id in (u[9], u[10], u[11]); perform ensure_draw(soon);
-  select string_agg(array_position(u, user_id)::text, ',' order by array_position(u, user_id)) into t from game_players where meeting_id = soon and seed;
+  select string_agg(array_position(u, user_id)::text, ',' order by seed) into t from game_players where meeting_id = soon and seed is not null;
   log := log || case when t = '1,2' then 'ok best-first-when-fewer; ' else 'FAIL fewer-seeds ' || coalesce(t, '-') || '; ' end;
   perform set_config('request.jwt.claims', json_build_object('sub', u[1], 'role', 'authenticated')::text, true);
-  perform remake_draw(soon, jsonb_build_array(jsonb_build_object('person', u[1], 'seed', false), jsonb_build_object('person', u[4], 'seed', true), jsonb_build_object('person', u[2], 'seed', true)));
+  perform remake_draw(soon, jsonb_build_array(jsonb_build_object('person', u[1], 'seed', null), jsonb_build_object('person', u[4], 'seed', 1), jsonb_build_object('person', u[2], 'seed', 2)));
   delete from votes where meeting_id = soon and user_id = u[8]; perform ensure_draw(soon);
-  select string_agg(array_position(u, user_id)::text, ',' order by array_position(u, user_id)) into t from game_players where meeting_id = soon and seed;
-  log := log || case when t = '2,4' then 'ok hand-picked-stay; ' else 'FAIL hand ' || coalesce(t, '-') || '; ' end;
+  select string_agg(array_position(u, user_id)::text, ',' order by seed) into t from game_players where meeting_id = soon and seed is not null;
+  log := log || case when t = '4,2' then 'ok hand-picked-stay; ' else 'FAIL hand ' || coalesce(t, '-') || '; ' end;
   update meetings set canceled_at = now() where id = big; update meetings set seeds_by_hand = false where id = soon;
   delete from votes where meeting_id = soon and user_id = u[7]; perform ensure_draw(soon);
-  select count(*) into n from game_players where meeting_id = soon and seed; log := log || case when n = 0 then 'ok canceled-not-counted; ' else 'FAIL canceled-counted; ' end;
+  select count(*) into n from game_players where meeting_id = soon and seed is not null; log := log || case when n = 0 then 'ok canceled-not-counted; ' else 'FAIL canceled-counted; ' end;
 
   -- 정기 모임의 설정이 회차에 복사된다
   execute 'set local role authenticated';

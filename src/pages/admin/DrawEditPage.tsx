@@ -4,7 +4,7 @@ import { Hero } from '../../components/Hero'
 import { Sheet } from '../../components/Sheet'
 import { Splash } from '../../components/Splash'
 import { DRAW_MIN, groupsText, groupSizes, isDone, roundCount, seedMax, usableCourts, WALK_IN_NAME_MAX } from '../../data/draw'
-import { remakeDraw, useDraw, type DrawEdit } from '../../data/games'
+import { remakeDraw, useDraw } from '../../data/games'
 import { useMeetings } from '../../data/meetings'
 import { useVotes } from '../../data/votes'
 
@@ -16,9 +16,11 @@ export function DrawEditPage() {
   const { rosterOf, loaded } = useVotes()
   const meeting = id ? getMeeting(id) : null
   const draw = useDraw(meeting)
-  // 저장된 대진표에서 바꾼 것만 담는다. 그사이 참석자가 바뀌어도 나머지는 따라간다
-  const [edits, setEdits] = useState<Record<string, { out: boolean; seed: boolean }>>({})
-  const [added, setAdded] = useState<(DrawEdit & { key: number })[]>([])
+  // 뺀 사람. 저장된 대진표에서 바꾼 것만 담는다. 그사이 참석자가 바뀌어도 나머지는 따라간다
+  const [outs, setOuts] = useState<Record<string, boolean>>({})
+  const [added, setAdded] = useState<{ key: string; name: string; out: boolean }[]>([])
+  // 1번 시드부터 순서대로. 바꾸지 않았으면 null이고 저장된 순서를 쓴다
+  const [seedOrder, setSeedOrder] = useState<string[] | null>(null)
   const [typed, setTyped] = useState('')
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -31,41 +33,50 @@ export function DrawEditPage() {
   if (!draw || !loaded) return <Splash />
   if (rosterOf(meeting).canceled) return <Navigate to={back} replace />
 
+  // 저장된 시드가 순서대로 먼저 오고 나머지는 이름순이다. 고르는 동안에는 줄이 움직이지 않는다
+  const saved = [...draw.players].sort((a, b) => (a.seed ?? Infinity) - (b.seed ?? Infinity) || a.name.localeCompare(b.name, 'ko'))
   const people = [
-    ...added.map((p) => ({ ...p, key: `new-${p.key}`, note: '추가' })),
-    ...draw.players
-      .map((p) => ({ id: p.id, key: p.id, name: p.name, ...(edits[p.id] ?? { out: p.out, seed: p.seed }), note: p.added ? '추가' : p.guestOf ? `${p.guestOf} 게스트` : '' }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'ko')),
+    ...added.map((p) => ({ ...p, id: null, note: '추가' })),
+    ...saved.map((p) => ({ id: p.id, key: p.id, name: p.name, out: outs[p.id] ?? p.out, note: p.added ? '추가' : p.guestOf ? `${p.guestOf} 게스트` : '' })),
   ]
   const playing = people.filter((p) => !p.out)
   const n = playing.length
-  const seeds = playing.filter((p) => p.seed).length
+  const order = (seedOrder ?? saved.filter((p) => p.seed).map((p) => p.id)).filter((key) => playing.some((p) => p.key === key))
+  const seeds = order.length
+  const seedNo = (key: string) => order.indexOf(key) + 1
   const max = seedMax(n)
   const groups = groupSizes(n).length
   const scores = draw.games.filter(isDone).length
   const cant = n < DRAW_MIN || seeds > max || made || busy
 
-  const change = (p: (typeof people)[number], patch: { out?: boolean; seed?: boolean }) => {
+  const flip = (p: (typeof people)[number]) => {
     setMade(false)
-    const next = { out: p.out, seed: p.seed, ...patch }
-    if (p.id) setEdits((prev) => ({ ...prev, [p.id!]: next }))
-    else setAdded((prev) => prev.map((x) => (`new-${x.key}` === p.key ? { ...x, ...next } : x)))
+    setSeedOrder(order.filter((key) => key !== p.key))
+    if (p.id) setOuts((prev) => ({ ...prev, [p.key]: !p.out }))
+    else setAdded((prev) => prev.map((x) => (x.key === p.key ? { ...x, out: !p.out } : x)))
+  }
+  // 누른 순서대로 다음 번호를 받는다. 빼면 뒤의 번호가 하나씩 당겨진다
+  const pickSeed = (key: string) => {
+    if (!seedNo(key) && seeds >= max) return
+    setMade(false)
+    setSeedOrder(seedNo(key) ? order.filter((x) => x !== key) : [...order, key])
   }
   const name = typed.trim()
   const taken = people.some((p) => p.name === name)
   const add = () => {
     if (!name || taken) return
     setMade(false)
-    setAdded((prev) => [{ key: (prev[0]?.key ?? 0) + 1, id: null, name, out: false, seed: false }, ...prev])
+    setAdded((prev) => [{ key: `new-${name}`, name, out: false }, ...prev])
     setTyped('')
   }
   const make = async () => {
     setBusy(true)
-    const saved = await remakeDraw(meeting.id, people.map(({ id: pid, name: who, out, seed }) => ({ id: pid, name: who, out, seed })))
+    const done = await remakeDraw(meeting.id, people.map((p) => ({ id: p.id, name: p.name, out: p.out, seed: seedNo(p.key) || null })))
     setBusy(false)
     setAsking(false)
-    if (!saved) return
-    setEdits({})
+    if (!done) return
+    setOuts({})
+    setSeedOrder(null)
     setAdded([])
     setMade(true)
   }
@@ -102,9 +113,9 @@ export function DrawEditPage() {
         </form>
         {name && taken && <span className="field-error" role="alert">같은 이름이 있어요. 구별되게 적어 주세요</span>}
         <p className="draw-seeds">
-          {!meeting.seedsByHand && draw.players.some((p) => p.seed)
-            ? '지금까지 게임 기록으로 시드를 골랐어요. 별을 눌러 바꿀 수 있어요.'
-            : '별을 누르면 시드가 돼요. 시드끼리는 파트너가 되지 않아요.'}{' '}
+          {!meeting.seedsByHand && seeds > 0 && !seedOrder
+            ? '지금까지 게임 기록 순서대로 시드를 정했어요. 별을 눌러 바꿀 수 있어요.'
+            : '별을 누른 순서대로 1번 시드부터 정해져요. 시드끼리는 파트너가 되지 않아요.'}{' '}
           <b>{max ? `${seeds}명 골랐고 ${max}명까지예요.` : '6명부터 고를 수 있어요.'}</b>
         </p>
         <ul className="card draw-people" aria-label="참석한 사람">
@@ -114,16 +125,17 @@ export function DrawEditPage() {
               {!p.out && (
                 <button
                   className="draw-star"
-                  aria-pressed={p.seed}
-                  aria-label={`${p.name} 시드`}
-                  onClick={() => (p.seed || seeds < max) && change(p, { seed: !p.seed })}
+                  aria-pressed={seedNo(p.key) > 0}
+                  aria-label={`${p.name} ${seedNo(p.key) ? `${seedNo(p.key)}번 시드` : '시드'}`}
+                  onClick={() => pickSeed(p.key)}
                 >
                   <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" strokeWidth="2" strokeLinejoin="round">
                     <path d="M12 3.6l2.6 5.3 5.8.85-4.2 4.1 1 5.8-5.2-2.75-5.2 2.75 1-5.8-4.2-4.1 5.8-.85z" />
                   </svg>
+                  {seedNo(p.key) > 0 && <b>{seedNo(p.key)}</b>}
                 </button>
               )}
-              <button className="draw-flip" aria-label={`${p.name} ${p.out ? '되돌리기' : '빼기'}`} onClick={() => change(p, { out: !p.out, seed: false })}>
+              <button className="draw-flip" aria-label={`${p.name} ${p.out ? '되돌리기' : '빼기'}`} onClick={() => flip(p)}>
                 {p.out ? '되돌리기' : '빼기'}
               </button>
             </li>
