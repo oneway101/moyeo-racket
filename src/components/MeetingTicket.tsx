@@ -1,3 +1,4 @@
+import { courtsText } from '../data/draw'
 import type { Meeting } from '../data/meetings'
 import { myStatusOf } from '../data/status'
 import { kstParts } from '../data/time'
@@ -20,6 +21,7 @@ export function MeetingTicket({ meeting: m, roster, now, mine, stamping }: Props
   const at = kstParts(m.at)
   const status = myStatusOf(m, roster)
   const attending = mine && status.kind === 'attend'
+  const place = [m.place, courtsText(m)].filter(Boolean).join(' ')
   const classes = ['ticket', 'day-card', attending && 'ticket--attend', attending && stamping && !status.played && 'ticket--stamping']
 
   return (
@@ -28,7 +30,7 @@ export function MeetingTicket({ meeting: m, roster, now, mine, stamping }: Props
       <DateCell date={at.date} />
       <div className="ticket-info">
         <strong className="ticket-time">{at.time}</strong>
-        {m.place && <span className="ticket-place">{m.place}</span>}
+        {place && <span className="ticket-place">{place}</span>}
         <CardFoot meeting={m} attendCount={roster.attendCount} now={now} flap={mine} />
         {m.minPeople && m.status !== 'closed' && <small>최소 {m.minPeople}명 · 미달 시 자동 취소</small>}
         {roster.canceled === 'few' && <small>최소 {m.minPeople}명 미달로 취소됨</small>}

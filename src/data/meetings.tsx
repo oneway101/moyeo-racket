@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useClubs } from './clubs'
+import type { DrawSettings } from './draw'
 import { upcomingDates, withFirstDate, type RepeatRule } from './recurrence'
 import { call, supabase, useVersion } from './supabase'
 import { kstParts, kstToIso, todayKst } from './time'
@@ -18,7 +19,7 @@ export type CloseRule = 1 | 3 | 5 | 'custom'
 /** 시작 전, 진행 중, 마감 */
 export type MeetingStatus = 'ready' | 'open' | 'closed'
 
-export interface MeetingInput {
+export interface MeetingInput extends DrawSettings {
   title: string
   /** 모임 일시 (ISO) */
   at: string
@@ -50,10 +51,12 @@ export interface Meeting extends MeetingInput {
   noticeBy?: string
   /** 운영진이 모임을 취소한 시각. 취소하지 않았으면 없다 */
   canceledAt?: string
+  /** 운영진이 시드를 직접 골랐는지. 아니면 지난 게임 기록으로 고른다 */
+  seedsByHand?: boolean
 }
 
 /** 정기 모임 설정. 회차마다 투표 시작 시각이 되면 이 설정으로 모임이 만들어진다 */
-export interface TemplateInput {
+export interface TemplateInput extends DrawSettings {
   title: string
   /** 첫 모임 일시 (ISO). 시각은 모든 회차에 같이 쓴다 */
   firstAt: string
@@ -105,6 +108,8 @@ interface MeetingsValue {
   closeNow: (id: string) => Promise<boolean>
   /** 모임을 취소하거나 취소를 되돌린다. 명단은 그대로 남는다 */
   setCanceled: (id: string, canceled: boolean) => Promise<boolean>
+  /** 이 모임의 대진표 설정을 바꾼다 */
+  setDraw: (id: string, draw: DrawSettings) => Promise<boolean>
   /** 모임을 지운다. 되돌릴 수 없다 */
   deleteMeeting: (id: string) => Promise<boolean>
 
@@ -133,6 +138,9 @@ export function statusOf(m: { opensAt: string; closesAt: string; canceledAt?: st
 const asRule = <T,>(v: string): T => (v === 'custom' ? v : Number(v)) as T
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** 대진표 칸이 없던 때의 서버에서는 대진표를 쓰지 않는 것으로 본다 */
+const toDraw = (r: any): DrawSettings => ({ gamesOn: r.games_on ?? false, courts: r.courts ?? 3, courtNames: r.court_names ?? null })
+
 function toMeeting(r: any, now: number): Meeting {
   const m = {
     id: r.id, clubId: r.club_id, title: r.title, at: r.at, place: r.place, capacity: r.capacity, minPeople: r.min_people,
@@ -140,7 +148,7 @@ function toMeeting(r: any, now: number): Meeting {
     guestAllowed: r.guest_allowed, guestInCapacity: r.guest_in_capacity,
     templateId: r.template_id ?? undefined, occurrence: r.occurrence ?? undefined,
     notice: r.notice ?? '', noticeAt: r.notice_at ?? undefined, noticeBy: r.notice_by ?? undefined,
-    canceledAt: r.canceled_at ?? undefined,
+    canceledAt: r.canceled_at ?? undefined, seedsByHand: r.seeds_by_hand ?? true, ...toDraw(r),
   }
   return { ...m, status: statusOf(m, now) }
 }
@@ -162,15 +170,17 @@ function toTemplate(r: any): Template {
     id: r.id, clubId: r.club_id, title: r.title, firstAt: r.first_at, rule: withFirstDate(rule, kstParts(r.first_at).date), endDate: r.end_date, place: r.place,
     capacity: r.capacity, minPeople: r.min_people, openRule: asRule<OpenRule>(r.open_rule), openOffset: intervalMs(r.open_offset),
     closeRule: asRule<CloseRule>(r.close_rule), closeOffset: intervalMs(r.close_offset), guestAllowed: r.guest_allowed,
-    guestInCapacity: r.guest_in_capacity, skips: r.skips ?? [],
+    guestInCapacity: r.guest_in_capacity, skips: r.skips ?? [], ...toDraw(r),
   }
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
+const drawPayload = (d: DrawSettings) => ({ games_on: d.gamesOn, courts: d.courts, court_names: d.courtNames })
+
 const meetingPayload = (m: MeetingInput) => ({
   title: m.title, at: m.at, place: m.place, capacity: m.capacity, min_people: m.minPeople, open_rule: String(m.openRule),
   opens_at: m.opensAt, close_rule: String(m.closeRule), closes_at: m.closesAt, guest_allowed: m.guestAllowed,
-  guest_in_capacity: m.guestInCapacity,
+  guest_in_capacity: m.guestInCapacity, ...drawPayload(m),
 })
 
 const templatePayload = (t: TemplateInput) => ({
@@ -180,6 +190,7 @@ const templatePayload = (t: TemplateInput) => ({
   weekdays: t.rule.weekdays, nths: t.rule.nths, end_date: t.endDate, place: t.place, capacity: t.capacity,
   min_people: t.minPeople, open_rule: String(t.openRule), open_offset_ms: t.openOffset, close_rule: String(t.closeRule),
   close_offset_ms: t.closeOffset, skips: t.skips ?? [], guest_allowed: t.guestAllowed, guest_in_capacity: t.guestInCapacity,
+  ...drawPayload(t),
 })
 
 /** 정기 모임의 그 회차 일시 */
@@ -238,6 +249,7 @@ export function MeetingsProvider({ children }: { children: ReactNode }) {
       updateMeeting: (id, input) => ok(call('save_meeting', { p_club: club, p_id: id, p: meetingPayload(input) })),
       closeNow: (id) => ok(call('close_now', { p_meeting: id })),
       setCanceled: (id, canceled) => ok(call('set_meeting_canceled', { p_meeting: id, p_canceled: canceled })),
+      setDraw: (id, draw) => ok(call('set_draw', { p_meeting: id, p: drawPayload(draw) })),
       deleteMeeting: (id) => ok(call('delete_meeting', { p_meeting: id })),
 
       templates,

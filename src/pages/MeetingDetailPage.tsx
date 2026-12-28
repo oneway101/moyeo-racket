@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Comments } from '../components/Comments'
+import { GameCard } from '../components/GameCard'
 import { MeetingNotice } from '../components/MeetingNotice'
 import { MemberName } from '../components/MemberName'
 import { ShareButton } from '../components/ShareButton'
@@ -320,6 +321,8 @@ export function MeetingDetailPage() {
             {open && !isIn && <span>내가 참석하지 않아도 게스트는 명단에 남아요. 함께 빠지려면 게스트도 취소해 주세요.</span>}
           </div>
         )}
+
+        {meeting.gamesOn && meeting.status === 'closed' && !roster.canceled && <GameCard meeting={meeting} />}
 
         <RosterCard roster={roster} />
 
