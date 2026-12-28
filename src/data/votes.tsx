@@ -72,6 +72,8 @@ export interface Roster {
 }
 
 interface VotesValue {
+  /** 지금 보는 모임들의 투표를 다 읽었는지 */
+  loaded: boolean
   rosterOf: (meeting: Meeting) => Roster
   /** 참석 버튼. 이미 참석이나 늦참이면 투표를 취소한다 */
   attend: (meetingId: string) => Promise<boolean>
@@ -94,6 +96,8 @@ interface VotesValue {
 }
 
 interface Loaded {
+  /** 어느 모임들의 것을 읽었는지 */
+  key: string
   votes: Record<string, Vote[]>
   guests: Record<string, Guest[]>
   canceled: Record<string, Canceled[]>
@@ -105,13 +109,34 @@ const group = <T,>(rows: T[], key: (r: T) => string): Record<string, T[]> => {
   return out
 }
 
+/** 서버는 한 번에 1000줄까지만 준다. 지난 기록까지 빠짐없이 세려고 나눠서 끝까지 읽는다 */
+const PAGE = 1000
+/** 주소가 너무 길어지지 않게 모임을 나눠서 묻는다 */
+const IDS = 100
+
+async function readAll(table: string, columns: string, order: string[], ids: string[]) {
+  const chunks = Array.from({ length: Math.ceil(ids.length / IDS) }, (_, i) => ids.slice(i * IDS, (i + 1) * IDS))
+  const parts = await Promise.all(chunks.map(async (chunk) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const rows: any[] = []
+    for (;;) {
+      let query = supabase.from(table).select(columns).in('meeting_id', chunk)
+      for (const column of order) query = query.order(column)
+      const { data } = await query.range(rows.length, rows.length + PAGE - 1)
+      rows.push(...(data ?? []))
+      if (!data || data.length < PAGE) return rows
+    }
+  }))
+  return parts.flat()
+}
+
 const VotesContext = createContext<VotesValue | null>(null)
 
 export function VotesProvider({ children }: { children: ReactNode }) {
   const { members, myId } = useClubs()
   const { meetings } = useMeetings()
   const version = useVersion()
-  const [data, setData] = useState<Loaded>({ votes: {}, guests: {}, canceled: {} })
+  const [data, setData] = useState<Loaded>({ key: '', votes: {}, guests: {}, canceled: {} })
   const idsKey = meetings.filter((m) => m.status !== 'ready').map((m) => m.id).sort().join(',')
 
   useEffect(() => {
@@ -119,21 +144,22 @@ export function VotesProvider({ children }: { children: ReactNode }) {
     const ids = idsKey.split(',')
     let alive = true
     Promise.all([
-      supabase.from('votes').select('meeting_id, user_id, choice, seq, late_time, name, nick, played').in('meeting_id', ids),
-      supabase.from('guests').select('meeting_id, host_id, host_name, name, seq, admitted').in('meeting_id', ids),
-      supabase.from('cancellations').select('meeting_id, user_id, is_guest, name, nick, guest_of, at').in('meeting_id', ids),
+      readAll('votes', 'meeting_id, user_id, choice, seq, late_time, name, nick, played', ['meeting_id', 'user_id'], ids),
+      readAll('guests', 'meeting_id, host_id, host_name, name, seq, admitted', ['meeting_id', 'host_id'], ids),
+      readAll('cancellations', 'meeting_id, user_id, is_guest, name, nick, guest_of, at', ['meeting_id', 'user_id', 'is_guest', 'at'], ids),
     ]).then(([v, g, c]) => {
       if (!alive) return
       setData({
-        votes: group((v.data ?? []).map((r) => ({
+        key: idsKey,
+        votes: group(v.map((r) => ({
           meetingId: r.meeting_id as string, memberId: r.user_id as string, choice: r.choice, seq: Number(r.seq),
           lateTime: r.late_time, name: r.name, nick: r.nick, played: r.played,
         })), (r) => r.meetingId),
-        guests: group((g.data ?? []).map((r) => ({
+        guests: group(g.map((r) => ({
           meetingId: r.meeting_id as string, hostId: r.host_id as string, hostName: r.host_name, name: r.name,
           seq: Number(r.seq), admitted: r.admitted,
         })), (r) => r.meetingId),
-        canceled: group((c.data ?? []).map((r) => ({
+        canceled: group(c.map((r) => ({
           meetingId: r.meeting_id as string, id: r.is_guest ? `guest-${r.user_id}` : (r.user_id as string),
           name: r.name, nick: r.nick, guestOf: r.guest_of, at: r.at,
         })), (r) => r.meetingId),
@@ -163,6 +189,7 @@ export function VotesProvider({ children }: { children: ReactNode }) {
     const ok = (p: Promise<unknown>) => p.then((r) => r !== null)
 
     return {
+      loaded: idsKey === '' || data.key === idsKey,
       rosterOf: (meeting) => {
         const votes = data.votes[meeting.id] ?? []
         const open = meeting.status === 'open'
@@ -221,7 +248,7 @@ export function VotesProvider({ children }: { children: ReactNode }) {
       setPlayed: (id, played) => ok(call('set_played', { p_meeting: id, p_played: played })),
       processClose: (id) => ok(call('run_close_process', { p_meeting: id })),
     }
-  }, [data, members, myId])
+  }, [data, idsKey, members, myId])
 
   return <VotesContext.Provider value={value}>{children}</VotesContext.Provider>
 }

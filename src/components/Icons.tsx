@@ -25,6 +25,12 @@ export const UserIcon = () => (
   </svg>
 )
 
+export const StarIcon = () => (
+  <svg {...base}>
+    <path className="icon-fill" d="M12 3.6l2.6 5.3 5.8.85-4.2 4.1 1 5.8-5.2-2.75-5.2 2.75 1-5.8-4.2-4.1 5.8-.85z" />
+  </svg>
+)
+
 export const AdminIcon = () => (
   <svg {...base}>
     <rect className="icon-fill" x="5" y="4.5" width="14" height="16" rx="2.5" />
