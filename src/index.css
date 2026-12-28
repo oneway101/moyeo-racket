@@ -571,6 +571,9 @@ a.btn { text-decoration: none; }
 }
 /* 지난 날의 공은 회색이 살짝 섞인 밝은 연두색으로 둔다 */
 .month-day--past.month-day--attend strong { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 72'%3E%3CclipPath id='c'%3E%3Ccircle cx='36' cy='36' r='35'/%3E%3C/clipPath%3E%3Ccircle cx='36' cy='36' r='35' fill='%23d2dc93'/%3E%3Cg clip-path='url(%23c)' fill='none' stroke='%23fff' stroke-width='5.5'%3E%3Cpath transform='rotate(-59 36 36)' d='M2 2Q36 28 70 2M2 70Q36 44 70 70'/%3E%3C/g%3E%3C/svg%3E"); }
+/* 취소된 모임에서 그래도 친 날은 공 대신 노란 별이 남는다 */
+.month-day--played.month-day--attend strong,
+.month-day--past.month-day--played.month-day--attend strong { background: center / 100% auto no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1.3 -1 74.5 71.2'%3E%3Cpath d='M30.1 6.9Q36 -8 41.9 6.9Q47.8 21.8 63.8 22.8Q79.7 23.8 67.4 34Q55 44.2 59 59.7Q63 75.2 49.5 66.6Q36 58 22.5 66.6Q9 75.2 13 59.7Q17 44.2 4.6 34Q-7.7 23.8 8.2 22.8Q24.2 21.8 30.1 6.9Z' fill='%23ffd43b'/%3E%3C/svg%3E"); }
 /* 투표할 모임이 남은 날은 인원 글자에 형광펜을 긋는다. 고른 날의 진초록 칸에서도 글자는 진하게 쓴다 */
 .month-day--needs .month-count {
   padding: 0 5px; color: var(--color-text);
@@ -578,6 +581,8 @@ a.btn { text-decoration: none; }
 }
 .month-day--needs .month-count--many { padding: 0 3px; }
 .month-day--on { background: var(--color-accent-600); color: #fff; }
+/* 고른 날의 진초록 칸에서는 별 밖으로 나온 숫자가 묻히지 않게 노란 테두리를 두른다 */
+.month-day--on.month-day--played strong { text-shadow: 2px 0 #ffd43b, -2px 0 #ffd43b, 0 2px #ffd43b, 0 -2px #ffd43b, 1.4px 1.4px #ffd43b, -1.4px 1.4px #ffd43b, 1.4px -1.4px #ffd43b, -1.4px -1.4px #ffd43b; }
 
 .month-group { display: flex; flex-direction: column; gap: 12px; }
 .month-group h2 { margin-bottom: -2px; font-size: 24px; line-height: 1.3; }
@@ -638,6 +643,21 @@ a.btn { text-decoration: none; }
 .stamp--closed { --stamp-ball: #dfe6bd; --stamp-line: #5f7a68; --stamp-band: #5f7a68; --stamp-date: #4c5a50; }
 .stamp text { font-family: inherit; font-weight: 800; text-anchor: middle; }
 .stamp-ink { position: absolute; width: 0; height: 0; }
+/* 취소된 모임에서 그래도 친 날의 별. 도장과 달리 카드 안쪽에 반듯하게 놓인다 */
+.star-mark { position: absolute; z-index: -1; top: 8px; right: 10px; width: 54px; height: 54px; color: #ffd43b; }
+
+/* 취소된 모임 아래에 붙는 줄 */
+.played-card { overflow: hidden; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
+.played-card .day-card { border-radius: 0; box-shadow: none; }
+.played-strip { margin: 0 14px; padding: 10px 0 12px; border-top: 2px dashed var(--color-neutral-300); font-size: 15px; }
+.played-strip--ask { font-size: 16px; }
+.played-strip p, .stub-ask { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; color: var(--color-neutral-700); }
+.played-strip b, .stub-ask b { color: var(--color-text); }
+.played-strip b.played-yes, .stub-note b.played-yes { color: #1f7a3d; }
+.played-strip .btn-row { margin-top: 10px; }
+.played-strip .btn { min-height: 48px; }
+.day-list .played-strip { margin-left: 4px; }
+.day-list .played-strip + .vote-card { border-top: 1.5px solid var(--day-line); }
 
 /* 폭이 좁은 휴대폰에서 글자가 겹치거나 줄이 바뀌지 않게 한다 */
 @media (max-width: 379px) {
@@ -682,6 +702,7 @@ a.btn { text-decoration: none; }
 .ticket .card-foot { margin-top: 7px; }
 .ticket-info small { font-size: 14px; color: var(--color-neutral-700); }
 .ticket .stamp { width: 88px; height: 78px; top: -4px; right: -6px; }
+.ticket .star-mark { width: 62px; height: 62px; }
 
 /* 참석을 누르면 도장이 카드에 쾅 찍힌다 */
 .ticket--stamping, .ticket--stamping .ticket-info { overflow: visible; }
@@ -798,6 +819,13 @@ a.btn { text-decoration: none; }
   flex: none; padding: 4px 12px; border: 3px double #59604f; border-radius: 8px; color: #59604f;
   font-size: 21px; line-height: 1.35; font-weight: 800; letter-spacing: 0.12em; text-indent: 0.12em; transform: rotate(-7deg);
 }
+/* 취소된 모임의 표. 위에 묻는 말이 있고 그 아래 글자를 당기거나 눌러 답한다 */
+.vote-ticket--ask .stub { height: 134px; }
+.vote-ticket--ask .stub-body { top: 58px; bottom: 8px; }
+.vote-ticket--ask .pull-side { white-space: nowrap; }
+.stub-ask { position: absolute; top: 24px; left: 12px; right: 12px; font-size: 16px; }
+.vote-ticket--off .stub-note small { font-size: 15px; }
+.vote-ticket--off .stub-note b { font-size: 20px; white-space: nowrap; }
 /* 다녀온 모임의 표에 뚫린 구멍 */
 .punch {
   flex: none; width: 24px; height: 24px; border-radius: 999px; background: var(--color-bg);
@@ -1123,6 +1151,7 @@ a.btn { text-decoration: none; }
   .pull-arrows { width: 36px; }
   .stub-body:has(.punch) .barcode { display: none; }
   .stub-body:has(.punch) .punch { margin-left: auto; }
+  .vote-ticket--off .stub-note b { font-size: 18px; }
 }
 @media (max-width: 339px) {
   .ticket .card-due { font-size: 13px; letter-spacing: -0.6px; }

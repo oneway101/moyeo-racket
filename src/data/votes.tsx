@@ -67,8 +67,8 @@ export interface Roster {
   waitIfAttend: number
   /** 지금 늦참으로 바꾸면 대기 몇 번이 되는지 */
   waitIfLate: number
-  /** 마감 때 참석 인원이 최소 인원에 못 미쳐 취소된 모임 */
-  canceled: boolean
+  /** 취소된 모임이면 그 까닭. few는 마감 때 최소 인원 미달, admin은 운영진이 취소 */
+  canceled: 'few' | 'admin' | null
 }
 
 interface VotesValue {
@@ -87,6 +87,8 @@ interface VotesValue {
    * 마감 뒤면 "마감 후 취소" 기록이 남는다. rowId는 명단 줄의 id다
    */
   adminCancel: (meetingId: string, rowId: string) => Promise<boolean>
+  /** 취소된 모임에서 그래도 테니스를 쳤는지 답한다. 다시 답하면 바뀐다 */
+  setPlayed: (meetingId: string, played: boolean) => Promise<boolean>
   /** 마감 처리를 바로 실행한다. 여러 번 실행해도 결과가 같다 */
   processClose: (meetingId: string) => Promise<boolean>
 }
@@ -117,7 +119,7 @@ export function VotesProvider({ children }: { children: ReactNode }) {
     const ids = idsKey.split(',')
     let alive = true
     Promise.all([
-      supabase.from('votes').select('meeting_id, user_id, choice, seq, late_time, name, nick').in('meeting_id', ids),
+      supabase.from('votes').select('meeting_id, user_id, choice, seq, late_time, name, nick, played').in('meeting_id', ids),
       supabase.from('guests').select('meeting_id, host_id, host_name, name, seq, admitted').in('meeting_id', ids),
       supabase.from('cancellations').select('meeting_id, user_id, is_guest, name, nick, guest_of, at').in('meeting_id', ids),
     ]).then(([v, g, c]) => {
@@ -125,7 +127,7 @@ export function VotesProvider({ children }: { children: ReactNode }) {
       setData({
         votes: group((v.data ?? []).map((r) => ({
           meetingId: r.meeting_id as string, memberId: r.user_id as string, choice: r.choice, seq: Number(r.seq),
-          lateTime: r.late_time, name: r.name, nick: r.nick,
+          lateTime: r.late_time, name: r.name, nick: r.nick, played: r.played,
         })), (r) => r.meetingId),
         guests: group((g.data ?? []).map((r) => ({
           meetingId: r.meeting_id as string, hostId: r.host_id as string, hostName: r.host_name, name: r.name,
@@ -166,9 +168,10 @@ export function VotesProvider({ children }: { children: ReactNode }) {
         const open = meeting.status === 'open'
         const cap = meeting.capacity
         const inCap = meeting.guestInCapacity
-        // 마감된 모임은 마감 처리를 한 결과로 보여준다. 서버가 1분마다 같은 처리를 저장한다
+        // 마감된 모임은 마감 처리를 한 결과로 보여준다. 서버가 1분마다 같은 처리를 저장한다.
+        // 운영진이 취소한 모임은 마감 처리를 기다리지 않고 저장된 그대로 보여준다
         const stored = data.guests[meeting.id] ?? []
-        const guests = open ? stored : closeProcess(votes, stored, cap, inCap)
+        const guests = open || meeting.canceledAt ? stored : closeProcess(votes, stored, cap, inCap)
         const seats = memberSeats(cap, guests, inCap)
         const line = lineUp(votes, seats)
         const gl = guestLine(guests, cap, inCap)
@@ -199,8 +202,10 @@ export function VotesProvider({ children }: { children: ReactNode }) {
           waitIfLate: open && who ? previewWait(votes, seats, who, 'late') : 0,
           // 참석 확정 인원은 회원과 게스트를 모두 센다
           canceled:
-            meeting.status === 'closed' && meeting.minPeople !== null &&
-            line.attend.length + gl.attend.length < meeting.minPeople,
+            meeting.canceledAt ? 'admin'
+            : meeting.status === 'closed' && meeting.minPeople !== null &&
+              line.attend.length + gl.attend.length < meeting.minPeople ? 'few'
+            : null,
         }
       },
       attend: (id) => ok(call('vote_attend', { p_meeting: id })),
@@ -213,6 +218,7 @@ export function VotesProvider({ children }: { children: ReactNode }) {
         const guest = rowId.startsWith('guest-')
         return ok(call('admin_cancel', { p_meeting: id, p_user: guest ? rowId.slice(6) : rowId, p_guest: guest }))
       },
+      setPlayed: (id, played) => ok(call('set_played', { p_meeting: id, p_played: played })),
       processClose: (id) => ok(call('run_close_process', { p_meeting: id })),
     }
   }, [data, members, myId])

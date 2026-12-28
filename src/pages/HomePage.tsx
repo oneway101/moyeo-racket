@@ -55,7 +55,13 @@ export function HomePage() {
     byDate.set(date, [...(byDate.get(date) ?? []), m])
   }
   const on = (date: string) => byDate.get(date) ?? []
-  const has = (date: string, kind: 'needs' | 'attend') => on(date).some((m) => myStatusOf(m, rosterOf(m)).kind === kind)
+  const hasNeeds = (date: string) => on(date).some((m) => myStatusOf(m, rosterOf(m)).kind === 'needs')
+
+  // 취소된 모임에서 그래도 친 날은 노란 별로 남는다. 같은 날 참석한 모임이 있으면 공을 보여준다
+  const markOf = (date: string) => {
+    const mine = on(date).map((m) => myStatusOf(m, rosterOf(m))).filter((s) => s.kind === 'attend')
+    return mine.length === 0 ? null : mine.every((s) => s.played) ? 'played' : 'attend'
+  }
 
   // 아직 투표하지 않은 모임이 고른 날짜 말고 다른 날에 있으면 한 줄로 알린다. 마감이 가까운 순
   const needs = meetings
@@ -79,13 +85,14 @@ export function HomePage() {
 
   const monthDay = (date: string) => {
     const list = on(date)
-    const attending = has(date, 'attend')
+    const mark = markOf(date)
     // 하나라도 투표할 모임이 남아 있으면 투표할 날로 본다
-    const needed = has(date, 'needs')
+    const needed = hasNeeds(date)
     const classes = [
       'month-day',
       date < today && 'month-day--past',
-      attending && 'month-day--attend',
+      mark && 'month-day--attend',
+      mark === 'played' && 'month-day--played',
       needed && 'month-day--needs',
       date === sel && 'month-day--on',
     ]
@@ -94,7 +101,8 @@ export function HomePage() {
       date === today && '오늘',
       list.length === 1 && `참석 ${rosterOf(list[0]).attendCount}명`,
       list.length > 1 && `모임 ${list.length}개`,
-      attending && '내가 참석',
+      mark === 'attend' && '내가 참석',
+      mark === 'played' && '취소됐지만 테니스를 침',
       needed && '투표 필요',
     ]
     return (

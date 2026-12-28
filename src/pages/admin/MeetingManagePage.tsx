@@ -29,7 +29,7 @@ function formatStamp(iso: string): string {
 /** 모임 관리. 명단과 지금 할 수 있는 조치가 먼저 보인다 */
 export function MeetingManagePage() {
   const { id } = useParams()
-  const { getMeeting, getTemplate, now, closeNow, deleteMeeting, stopTemplate, loading } = useMeetings()
+  const { getMeeting, getTemplate, now, closeNow, setCanceled, deleteMeeting, stopTemplate, loading } = useMeetings()
   const { rosterOf, adminCancel, processClose } = useVotes()
   const navigate = useNavigate()
   const location = useLocation()
@@ -45,7 +45,7 @@ export function MeetingManagePage() {
   }, [arrived, say, navigate, location.pathname])
   const [menuOpen, setMenuOpen] = useState(false)
   const [picked, setPicked] = useState<Picked | null>(null)
-  const [dialog, setDialog] = useState<'cancel' | 'closeNow' | 'delete' | null>(null)
+  const [dialog, setDialog] = useState<'cancelMeeting' | 'restore' | 'cancel' | 'closeNow' | 'delete' | null>(null)
   const meeting = id ? getMeeting(id) : null
 
   if (loading) return <Splash />
@@ -56,6 +56,7 @@ export function MeetingManagePage() {
   const template = meeting.templateId ? getTemplate(meeting.templateId) : null
   const { status } = meeting
   const closed = status === 'closed'
+  const before = new Date(meeting.at).getTime() > now
   const count = meeting.capacity ? `${roster.attendCount}/${meeting.capacity}명` : `${roster.attendCount}명`
   const waitingGuests = roster.wait.filter((r) => r.guestOf).length
 
@@ -117,7 +118,8 @@ export function MeetingManagePage() {
 
         <MeetingNoticeEditor meeting={meeting} now={now} onSaved={() => say('공지를 저장했어요')} />
 
-        {roster.canceled && (
+        {roster.canceled === 'admin' && <div className="alert alert--warn">운영진이 취소한 모임이에요. ··· 메뉴에서 되돌릴 수 있어요.</div>}
+        {roster.canceled === 'few' && (
           <div className="alert alert--warn">최소 {meeting.minPeople}명을 채우지 못해 모임이 취소됐어요.</div>
         )}
 
@@ -205,6 +207,17 @@ export function MeetingManagePage() {
         <Sheet title="모임 관리" onClose={() => setMenuOpen(false)}>
           <Link to={`/admin/meetings/${meeting.id}/edit`} className="btn btn--ghost">모임 정보 수정</Link>
           <Link to={`/meetings/${meeting.id}`} className="btn btn--ghost">회원 화면으로 보기</Link>
+          {status !== 'ready' && roster.canceled !== 'few' && (
+            <button
+              className="btn btn--ghost"
+              onClick={() => {
+                setMenuOpen(false)
+                setDialog(meeting.canceledAt ? 'restore' : 'cancelMeeting')
+              }}
+            >
+              {meeting.canceledAt ? '모임 취소 되돌리기' : '모임 취소'}
+            </button>
+          )}
           <button
             className="btn btn--danger-outline"
             onClick={() => {
@@ -246,6 +259,39 @@ export function MeetingManagePage() {
             setDialog(null)
             setPicked(null)
             say(`${picked.row.name} 님을 취소 처리했어요`)
+          }}
+        />
+      )}
+      {dialog === 'cancelMeeting' && (
+        <Confirm
+          title="모임을 취소할까요?"
+          points={[
+            before ? '참석하거나 대기 중인 회원에게 취소 알림이 가요.' : '회원에게 취소됐다고 보여요.',
+            before ? '모임 시각이 지나면 그래도 쳤는지 물어요.' : '참석했던 회원에게 그래도 쳤는지 물어요.',
+            '나중에 취소를 되돌릴 수 있어요.',
+          ]}
+          action="모임 취소"
+          cancelLabel="돌아가기"
+          onCancel={() => setDialog(null)}
+          onConfirm={async () => {
+            if (!(await setCanceled(meeting.id, true))) return
+            setDialog(null)
+            say('모임을 취소했어요')
+          }}
+        />
+      )}
+      {dialog === 'restore' && (
+        <Confirm
+          title="취소를 되돌릴까요?"
+          points={['취소하기 전의 명단으로 돌아가요.', '그래도 쳤는지 답한 내용은 지워져요.', ...(before ? ['되돌렸다는 알림은 가지 않으니 회원에게 직접 알려 주세요.'] : [])]}
+          action="되돌리기"
+          safe
+          cancelLabel="닫기"
+          onCancel={() => setDialog(null)}
+          onConfirm={async () => {
+            if (!(await setCanceled(meeting.id, false))) return
+            setDialog(null)
+            say('모임 취소를 되돌렸어요')
           }}
         />
       )}

@@ -25,6 +25,8 @@ export interface Vote {
   /** 투표할 때의 이름. 나중에 클럽에서 빠진 사람도 명단에 남기려고 적어 둔다 */
   name: string
   nick: string
+  /** 취소된 모임에서 그래도 테니스를 쳤는지. 답하지 않았으면 없다 */
+  played?: boolean | null
 }
 
 const isIn = (v: Vote | undefined): v is Vote => !!v && v.choice !== 'no'

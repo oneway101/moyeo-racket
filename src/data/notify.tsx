@@ -19,7 +19,7 @@ export const NOTIFY_TYPES: { type: NotifyType; label: string; desc: string }[] =
   { type: 'promote', label: '대기자 승급', desc: '대기에서 참석으로 바뀔 때' },
   { type: 'eve', label: '모임 전날', desc: '참석하는 모임 24시간 전' },
   { type: 'change', label: '일시 변경', desc: '투표가 열린 모임의 일시가 바뀔 때' },
-  { type: 'cancel', label: '모임 취소', desc: '최소 인원 미달로 모임이 취소될 때' },
+  { type: 'cancel', label: '모임 취소', desc: '참석하려던 모임이 취소될 때' },
 ]
 
 const DEVICE_KEY = 'moyeo.notify.device'

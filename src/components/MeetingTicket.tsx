@@ -20,7 +20,7 @@ export function MeetingTicket({ meeting: m, roster, now, mine, stamping }: Props
   const at = kstParts(m.at)
   const status = myStatusOf(m, roster)
   const attending = mine && status.kind === 'attend'
-  const classes = ['ticket', 'day-card', attending && 'ticket--attend', attending && stamping && 'ticket--stamping']
+  const classes = ['ticket', 'day-card', attending && 'ticket--attend', attending && stamping && !status.played && 'ticket--stamping']
 
   return (
     <div className={classes.filter(Boolean).join(' ')}>
@@ -31,11 +31,11 @@ export function MeetingTicket({ meeting: m, roster, now, mine, stamping }: Props
         {m.place && <span className="ticket-place">{m.place}</span>}
         <CardFoot meeting={m} attendCount={roster.attendCount} now={now} flap={mine} />
         {m.minPeople && m.status !== 'closed' && <small>최소 {m.minPeople}명 · 미달 시 자동 취소</small>}
-        {roster.canceled && <small>최소 {m.minPeople}명 미달로 취소됨</small>}
+        {roster.canceled === 'few' && <small>최소 {m.minPeople}명 미달로 취소됨</small>}
         {attending && (
           <>
             <StampInk />
-            <AttendStamp text={status.text} date={`${at.month}.${at.day}`} closed={m.status !== 'open'} />
+            <AttendStamp text={status.text} date={`${at.month}.${at.day}`} closed={m.status !== 'open'} played={status.played} />
           </>
         )}
       </div>

@@ -32,7 +32,7 @@ export function CardFoot({ meeting: m, attendCount, now, flap }: FootProps) {
   return (
     <span className="card-foot">
       <span className={soon ? 'card-due left--soon' : 'card-due'}>
-        {ready ? `${formatKst(m.opensAt)} 열림` : `${formatKst(m.closesAt)} ${m.status === 'closed' ? '마감됨' : '마감'}`}
+        {m.canceledAt ? '취소된 모임' : ready ? `${formatKst(m.opensAt)} 열림` : `${formatKst(m.closesAt)} ${m.status === 'closed' ? '마감됨' : '마감'}`}
       </span>
       {ready ? (
         <span className="vote-people">{m.capacity ? `정원 ${m.capacity}명` : '정원 없음'}</span>
