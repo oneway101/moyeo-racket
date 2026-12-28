@@ -9,7 +9,7 @@ interface Props {
   meeting: Meeting
   roster: Roster
   now: number
-  /** 참석 도장이나 대기 순번 같은 내 상태도 보여줄지. 운영진의 관리 화면에서는 보이지 않는다 */
+  /** 투표하는 입장권의 윗부분으로 쓸지. 참석 도장이 찍히고 아래에 표가 붙는다. 운영진의 관리 화면에서는 쓰지 않는다 */
   mine?: boolean
   /** 방금 참석을 눌러 도장이 찍히는 중인지 */
   stamping?: boolean
@@ -24,14 +24,14 @@ export function MeetingTicket({ meeting: m, roster, now, mine, stamping }: Props
 
   return (
     <div className={classes.filter(Boolean).join(' ')}>
+      {mine && <span className="paper"><i /></span>}
       <DateCell date={at.date} />
       <div className="ticket-info">
         <strong className="ticket-time">{at.time}</strong>
         {m.place && <span className="ticket-place">{m.place}</span>}
-        <CardFoot meeting={m} attendCount={roster.attendCount} now={now} />
+        <CardFoot meeting={m} attendCount={roster.attendCount} now={now} flap={mine} />
         {m.minPeople && m.status !== 'closed' && <small>최소 {m.minPeople}명 · 미달 시 자동 취소</small>}
         {roster.canceled && <small>최소 {m.minPeople}명 미달로 취소됨</small>}
-        {mine && status.kind === 'wait' && <span className="ticket-wait">{status.text}</span>}
         {attending && (
           <>
             <StampInk />

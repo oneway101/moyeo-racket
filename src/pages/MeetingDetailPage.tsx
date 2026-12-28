@@ -2,38 +2,66 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Comments } from '../components/Comments'
 import { MeetingNotice } from '../components/MeetingNotice'
-import { MeetingTicket } from '../components/MeetingTicket'
 import { MemberName } from '../components/MemberName'
 import { ShareButton } from '../components/ShareButton'
+import { Sheet } from '../components/Sheet'
 import { Splash } from '../components/Splash'
 import { useToast } from '../components/useToast'
-import { useClubs, displayName } from '../data/clubs'
+import { VoteTicket } from '../components/VoteTicket'
+import { useClubs } from '../data/clubs'
 import { useMeetings } from '../data/meetings'
-import { GUEST_NAME_MAX } from '../data/roster'
-import { lateDefault, needsWide, useVotes, type Row } from '../data/votes'
+import { GUEST_NAME_MAX, type Vote } from '../data/roster'
+import { lateDefault, needsWide, useVotes, type Roster } from '../data/votes'
 import { LinkedMeetingPage } from './LinkedMeetingPage'
 
-const check = (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M20 6 9 17l-5-5" />
-  </svg>
-)
 const clock = (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" />
   </svg>
 )
 
-function Chips({ rows, numbered }: { rows: Row[]; numbered?: boolean }) {
-  if (rows.length === 0) return <span className="fold-none">없음</span>
+type TabKey = 'attend' | 'wait' | 'maybe' | 'no'
+const TABS: { key: TabKey; label: string; empty: string }[] = [
+  { key: 'attend', label: '참석', empty: '아직 참석한 사람이 없어요' },
+  { key: 'wait', label: '대기', empty: '대기하는 사람이 없어요' },
+  { key: 'maybe', label: '미정', empty: '모두 투표했어요' },
+  { key: 'no', label: '불참', empty: '불참하는 사람이 없어요' },
+]
+/** 취소한 투표를 되돌릴 수 있는 시간 */
+const UNDO_MS = 6000
+
+/** 명단. 참석, 대기, 미정, 불참을 탭으로 나눠 보여준다 */
+function RosterCard({ roster }: { roster: Roster }) {
+  const [tab, setTab] = useState<TabKey>('attend')
+  const rows = roster[tab]
   return (
-    <>
-      {rows.map((r, i) => (
-        <span key={r.id} className={r.isMe ? 'name-chip name-chip--me' : 'name-chip'}>
-          {numbered ? `${i + 1}. ` : ''}{displayName(r.name, r.nick)}{r.guestOf && ` (${r.guestOf} 게스트)`}
-        </span>
-      ))}
-    </>
+    <section className="card roster" aria-label="명단">
+      <div className="tabs roster-tabs" role="tablist" aria-label="명단 종류">
+        {TABS.map((t) => (
+          <button key={t.key} role="tab" aria-selected={t.key === tab} onClick={() => setTab(t.key)}>
+            {t.label} {t.key === 'attend' ? roster.attendCount : roster[t.key].length}
+          </button>
+        ))}
+      </div>
+      {tab === 'attend' && roster.extraGuests > 0 && <span className="roster-extra">정원 외 게스트 {roster.extraGuests}명</span>}
+      {rows.length === 0 ? (
+        <span className="muted roster-none">{TABS.find((t) => t.key === tab)?.empty}</span>
+      ) : (
+        <ol className="attend-list">
+          {rows.map((r, i) => (
+            <li key={r.id} className={`attend-row${r.isMe ? ' attend-row--me' : ''}${r.guestOf ? ' attend-row--guest' : ''}${needsWide(r) ? ' attend-row--wide' : ''}`}>
+              {tab === 'attend' && <span className="attend-no">{r.guestOf ? '게' : i + 1}</span>}
+              {tab === 'wait' && <span className="attend-no">{i + 1}</span>}
+              <span className="attend-name">
+                <MemberName name={r.name} nick={r.nick} />
+                {r.guestOf && <span className="nick"> ({r.guestOf} 게스트)</span>}
+              </span>
+              {r.lateTime && <span className="attend-note">{r.lateTime} 도착</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   )
 }
 
@@ -50,6 +78,11 @@ export function MeetingDetailPage() {
   const [guestDraft, setGuestDraft] = useState('')
   // 참석을 누르면 도장이 찍힌다. 화면을 새로 열었을 때는 이미 찍혀 있는 모습으로 보인다
   const [stamping, setStamping] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  // 기다리는 회원이 있으면 취소하기 전에 묻는다
+  const [asking, setAsking] = useState(false)
+  // 방금 취소한 투표. 잠깐 동안 되돌릴 수 있다
+  const [undo, setUndo] = useState<Vote | null>(null)
   const [toast, say] = useToast()
   const meeting = id ? getMeeting(id) : null
   const attending = !!meeting && rosterOf(meeting).place.state === 'attend'
@@ -65,6 +98,12 @@ export function MeetingDetailPage() {
       clearTimeout(touch)
     }
   }, [stamping, attending])
+
+  useEffect(() => {
+    if (!undo) return
+    const done = setTimeout(() => setUndo(null), UNDO_MS)
+    return () => clearTimeout(done)
+  }, [undo])
 
   if (loading) return <Splash />
   if (id && !meeting) return <LinkedMeetingPage id={id} />
@@ -84,9 +123,33 @@ export function MeetingDetailPage() {
     : meeting.guestInCapacity ? '정원이 정해진 모임이에요. 게스트는 마감 때 빈자리가 있을 때만 참석할 수 있어요.'
     : '게스트는 정원과 상관없이 바로 참석해요.'
   const canAddGuest = open && meeting.guestAllowed && isIn && !roster.myGuest
-  const count = meeting.capacity ? `${roster.attendCount}/${meeting.capacity}` : `${roster.attendCount}`
 
   const ready = meeting.status === 'ready'
+  // 대기 1번이 될 회원이 있으면, 내가 빠지는 순간 자리가 넘어가서 되돌릴 수 없다
+  const seatTaken = place.state === 'attend' && roster.wait.some((r) => !r.guestOf)
+
+  const vote = (choice: 'attend' | 'no') => {
+    setUndo(null)
+    setStamping(choice === 'attend')
+    return choice === 'attend' ? attend(meeting.id) : decline(meeting.id)
+  }
+  // 이미 고른 것을 서버에 다시 보내면 투표가 취소된다
+  const cancelVote = async () => {
+    setStamping(false)
+    setLateOpen(false)
+    const saved = await (place.state === 'no' ? decline(meeting.id) : attend(meeting.id))
+    if (saved && !seatTaken) setUndo(mine)
+    return saved
+  }
+  const undoCancel = () => {
+    if (!undo) return
+    setUndo(null)
+    if (undo.choice === 'no') void decline(meeting.id)
+    else {
+      setStamping(true)
+      void (undo.choice === 'late' && undo.lateTime ? setLateTime(meeting.id, undo.lateTime) : attend(meeting.id))
+    }
+  }
 
   return (
     <>
@@ -100,12 +163,27 @@ export function MeetingDetailPage() {
           <h1>{meeting.title}</h1>
           {!ready && <ShareButton meeting={meeting} say={say} />}
           {current?.role === 'admin' && (
-            <Link to={`/admin/meetings/${meeting.id}`} className="detail-admin">이 모임 관리</Link>
+            <button className="more-btn" aria-label="더보기" aria-haspopup="dialog" onClick={() => setMenuOpen(true)}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+              </svg>
+            </button>
           )}
         </div>
       </header>
 
-      <MeetingTicket meeting={meeting} roster={roster} now={now} mine stamping={stamping} />
+      <VoteTicket
+        meeting={meeting}
+        roster={roster}
+        now={now}
+        stamping={stamping}
+        onVote={vote}
+        onCancel={async () => {
+          if (!seatTaken) return cancelVote()
+          setAsking(true)
+          return false
+        }}
+      />
 
       {toast && <div role="status" className="alert alert--ok toast">{toast}</div>}
 
@@ -118,43 +196,13 @@ export function MeetingDetailPage() {
           <div className="alert alert--warn">운영진이 취소 처리했어요. 변경은 운영진에게 요청해 주세요.</div>
         )}
         <MeetingNotice meeting={meeting} now={now} />
-        <div className="vote-buttons">
-          <button
-            className={`vote-btn vote-btn--attend${isIn ? ' vote-btn--on' : ''}${place.state === 'wait' ? ' vote-btn--wait' : ''}`}
-            aria-pressed={isIn}
-            disabled={!open}
-            onClick={() => {
-              setStamping(!isIn)
-              attend(meeting.id)
-              setLateOpen(false)
-            }}
-          >
-            {isIn && check}
-            <strong>참석</strong>
-          </button>
-          <button
-            className={`vote-btn vote-btn--no${place.state === 'no' ? ' vote-btn--on' : ''}`}
-            aria-pressed={place.state === 'no'}
-            disabled={!open}
-            onClick={() => {
-              setStamping(false)
-              decline(meeting.id)
-              setLateOpen(false)
-            }}
-          >
-            <strong>불참</strong>
-          </button>
-        </div>
-        {open && place.state !== 'none' && (
-          <p className="hint center">한 번 더 누르면 투표가 취소돼요</p>
-        )}
         {!open && !ready && !roster.canceled && !roster.canceledMe && (
           <p className="hint center">마감 후 변경은 운영진에게 요청해 주세요</p>
         )}
 
         <div className="extras">
-          {open && isIn && !isLate && !lateOpen && (
-            <button className="extra-btn" onClick={() => setLateOpen(true)}>{clock}늦게 도착하나요?</button>
+          {open && (place.state === 'attend' || isLate) && !lateOpen && (
+            <button className="extra-btn" onClick={() => setLateOpen(true)}>{clock}{isLate ? '도착 시간 바꾸기' : '늦게 도착하나요?'}</button>
           )}
           {canAddGuest && !guestOpen && (
             <button className="extra-btn" onClick={() => setGuestOpen(true)}>
@@ -166,7 +214,7 @@ export function MeetingDetailPage() {
           )}
         </div>
 
-        {open && isIn && (isLate || lateOpen) && (
+        {open && (place.state === 'attend' || isLate) && lateOpen && (
           <div className="late-box">
             <label>
               <strong>도착 시간</strong>
@@ -184,15 +232,18 @@ export function MeetingDetailPage() {
             {isLate ? (
               <>
                 <span className="late-warn">늦참을 취소하면 순번을 새로 받아 정시 참석자 맨 뒤로 가요{roster.waitIfAttend > 0 && `. 지금 취소하면 대기 ${roster.waitIfAttend}번이 돼요`}</span>
-                <button
-                  className="btn btn--ghost btn--small"
-                  onClick={() => {
-                    cancelLateTime(meeting.id)
-                    setLateOpen(false)
-                  }}
-                >
-                  늦참 취소
-                </button>
+                <div className="btn-row">
+                  <button className="btn btn--ghost btn--small" onClick={() => setLateOpen(false)}>닫기</button>
+                  <button
+                    className="btn btn--ghost btn--small"
+                    onClick={() => {
+                      cancelLateTime(meeting.id)
+                      setLateOpen(false)
+                    }}
+                  >
+                    늦참 취소
+                  </button>
+                </div>
               </>
             ) : (
               <>
@@ -265,45 +316,41 @@ export function MeetingDetailPage() {
           </div>
         )}
 
-        <section className="card roster" aria-label="명단">
-          <div className="roster-head">
-            <h2>참석</h2>
-            <span>{count}명{roster.extraGuests > 0 && ` · 정원 외 게스트 ${roster.extraGuests}명`}</span>
-          </div>
-          {roster.attend.length === 0 ? (
-            <span className="muted">아직 참석한 사람이 없어요</span>
-          ) : (
-            <ol className="attend-list">
-              {roster.attend.map((r, i) => (
-                <li key={r.id} className={`attend-row${r.isMe ? ' attend-row--me' : ''}${r.guestOf ? ' attend-row--guest' : ''}${needsWide(r) ? ' attend-row--wide' : ''}`}>
-                  <span className="attend-no">{r.guestOf ? '게' : i + 1}</span>
-                  <span className="attend-name">
-                    <MemberName name={r.name} nick={r.nick} />
-                    {r.guestOf && <span className="nick"> ({r.guestOf} 게스트)</span>}
-                  </span>
-                  {r.lateTime && <span className="attend-note">{r.lateTime} 도착</span>}
-                </li>
-              ))}
-            </ol>
-          )}
-          <div className="folds">
-            <div className="fold">
-              <div className="fold-head"><span>대기</span><span>{roster.wait.length}명</span></div>
-              <div className="fold-body"><Chips rows={roster.wait} numbered /></div>
-            </div>
-            <div className="fold">
-              <div className="fold-head"><span>미정</span><span>{roster.maybe.length}명</span></div>
-              <div className="fold-body"><Chips rows={roster.maybe} /></div>
-            </div>
-            <div className="fold">
-              <div className="fold-head"><span>불참</span><span>{roster.no.length}명</span></div>
-              <div className="fold-body"><Chips rows={roster.no} /></div>
-            </div>
-          </div>
-        </section>
+        <RosterCard roster={roster} />
 
         <Comments meetingId={meeting.id} now={now} />
       </div>
+
+      {undo && (
+        <div className="undo-toast" role="status">
+          <span>투표를 취소했어요</span>
+          <button onClick={undoCancel}>되돌리기</button>
+        </div>
+      )}
+
+      {asking && (
+        <Sheet title="자리를 넘길까요?" onClose={() => setAsking(false)}>
+          <p className="sheet-text">기다리는 분이 있어서, 취소하면 바로 그분에게 자리가 넘어가요.</p>
+          <button className="btn btn--primary" autoFocus onClick={() => setAsking(false)}>그대로 참석할게요</button>
+          <button
+            className="btn btn--ghost"
+            onClick={() => {
+              setAsking(false)
+              void cancelVote()
+            }}
+          >
+            자리 넘기기
+          </button>
+        </Sheet>
+      )}
+
+      {menuOpen && (
+        <Sheet title="모임 관리" onClose={() => setMenuOpen(false)}>
+          <Link to={`/admin/meetings/${meeting.id}`} className="btn btn--ghost">명단과 마감 관리</Link>
+          <Link to={`/admin/meetings/${meeting.id}/edit`} className="btn btn--ghost">모임 정보 수정</Link>
+          <button className="btn btn--text" onClick={() => setMenuOpen(false)}>닫기</button>
+        </Sheet>
+      )}
     </>
   )
 }

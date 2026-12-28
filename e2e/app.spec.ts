@@ -26,8 +26,23 @@ test.describe.serial('모여라켓', () => {
     await expect(p.locator('.roster')).toBeVisible()
   }
 
-  const attendNames = (p: Page) => p.locator('.attend-row .attend-name')
-  const waitChips = (p: Page) => p.locator('.fold').first().locator('.name-chip')
+  /** 명단에서 그 탭을 열었을 때 이름이 이렇게 보이는지 */
+  async function expectNames(p: Page, tab: '참석' | '대기', names: (string | RegExp)[]) {
+    await p.getByRole('tab', { name: tab }).click()
+    await expect(p.locator('.attend-row .attend-name')).toHaveText(names)
+  }
+
+  /** 입장권 아래쪽 표를 옆으로 당긴다. 양수면 오른쪽 */
+  async function pull(p: Page, dx: number) {
+    await p.locator('.stub').scrollIntoViewIfNeeded()
+    const box = (await p.locator('.stub').boundingBox())!
+    const x = box.x + box.width / 2 - dx / 2
+    const y = box.y + box.height / 2
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(x + dx, y, { steps: 8 })
+    await p.mouse.up()
+  }
 
   test('첫 로그인: 실명은 비우면 다음으로 갈 수 없다', async () => {
     await admin.goto('/')
@@ -107,28 +122,33 @@ test.describe.serial('모여라켓', () => {
 
   test('투표: 선착순으로 앉고, 정원이 차면 대기가 된다', async () => {
     await openMeeting(m1, '정원 2 모임')
-    await m1.getByRole('button', { name: '참석' }).click()
-    await expect(m1.getByRole('button', { name: '참석' })).toHaveAttribute('aria-pressed', 'true')
+    // 표를 오른쪽으로 당겨 뜯으면 참석이고, 글자를 눌러도 된다
+    await pull(m1, 200)
+    await expect(m1.locator('.stub')).toContainText('1번')
     await openMeeting(m2, '정원 2 모임')
-    await m2.getByRole('button', { name: '참석' }).click()
-    await expect(attendNames(m2)).toHaveText(['정하늘', '강지호'])
+    await m2.locator('.pull-side--yes').click()
+    await expectNames(m2, '참석', ['정하늘', '강지호'])
     await openMeeting(admin, '정원 2 모임')
-    await admin.getByRole('button', { name: '참석' }).click()
-    await expect(waitChips(admin)).toHaveText(['1. 이수아(수아)'])
+    await expect(admin.locator('.pull-side--yes')).toHaveText('대기')
+    await admin.locator('.pull-side--yes').click()
+    await expect(admin.locator('.stub')).toContainText('대기 번호')
+    await expectNames(admin, '대기', ['이수아(수아)'])
     // 다른 회원의 휴대폰에도 같은 명단이 보인다
     await m1.reload()
-    await expect(attendNames(m1)).toHaveText(['정하늘', '강지호'])
-    await expect(waitChips(m1)).toHaveText(['1. 이수아(수아)'])
+    await expectNames(m1, '참석', ['정하늘', '강지호'])
+    await expectNames(m1, '대기', ['이수아(수아)'])
   })
 
-  test('같은 버튼을 다시 누르면 취소되고 대기 1번이 자동으로 참석이 된다', async () => {
+  test('뜯은 표를 다시 붙이면 취소되고 대기 1번이 자동으로 참석이 된다', async () => {
     await m2.reload()
-    await m2.getByRole('button', { name: '참석' }).click()
-    await expect(m2.getByRole('button', { name: '참석' })).toHaveAttribute('aria-pressed', 'false')
-    await expect(attendNames(m2)).toHaveText(['정하늘', /이수아/])
+    await pull(m2, -80)
+    // 기다리는 회원이 있으면 자리를 넘기기 전에 묻는다
+    await m2.locator('.sheet').getByRole('button', { name: '자리 넘기기' }).click()
+    await expect(m2.locator('.pull-side--yes')).toBeVisible()
+    await expectNames(m2, '참석', ['정하늘', /이수아/])
     // 다시 참석하면 맨 뒤 순번을 받아 대기가 된다
-    await m2.getByRole('button', { name: '참석' }).click()
-    await expect(waitChips(m2)).toHaveText(['1. 강지호'])
+    await m2.locator('.pull-side--yes').click()
+    await expectNames(m2, '대기', ['강지호'])
   })
 
   test('모임 일시를 바꾸면 한 번 더 묻고, 투표는 그대로 남는다', async () => {
@@ -150,9 +170,10 @@ test.describe.serial('모여라켓', () => {
     await m1.getByRole('button', { name: '늦게 도착하나요?' }).click()
     await expect(m1.locator('.late-warn')).toContainText('지금 바꾸면 대기')
     await m1.getByRole('button', { name: '늦참으로 바꾸기' }).click()
-    await expect(attendNames(m1)).toHaveText([/이수아/, '강지호'])
+    await expectNames(m1, '참석', [/이수아/, '강지호'])
+    await m1.getByRole('button', { name: '도착 시간 바꾸기' }).click()
     await m1.getByRole('button', { name: '늦참 취소' }).click()
-    await expect(waitChips(m1)).toHaveText(['1. 정하늘'])
+    await expectNames(m1, '대기', ['정하늘'])
   })
 
   test('게스트: 투표한 회원만 한 명 등록하고, 정원 포함이면 대기로 둔다', async () => {
@@ -161,7 +182,7 @@ test.describe.serial('모여라켓', () => {
     await m1.getByRole('button', { name: '등록' }).click()
     await expect(m1.locator('.guest-row')).toContainText('대기')
     await expect(m1.getByRole('button', { name: '게스트가 있나요?' })).toHaveCount(0)
-    await expect(waitChips(m1).last()).toHaveText(/김민준 \(정하늘 게스트\)/)
+    await expectNames(m1, '대기', ['정하늘', /김민준 \(정하늘 게스트\)/])
   })
 
   test('앱을 거치지 않은 직접 쓰기는 서버가 막는다', async () => {
@@ -186,7 +207,8 @@ test.describe.serial('모여라켓', () => {
     await admin.locator('.dialog').getByRole('button', { name: '지금 마감' }).click()
     await expect(admin.locator('.ticket .card-due')).toHaveText(/마감됨$/)
     await m2.reload()
-    await expect(m2.getByRole('button', { name: '참석' })).toBeDisabled()
+    await expect(m2.locator('.stub')).toBeVisible()
+    await expect(m2.locator('.stub-back')).toHaveCount(0)
     await expect(m2.getByText('마감 후 변경은 운영진에게 요청해 주세요')).toBeVisible()
   })
 
