@@ -665,13 +665,8 @@ a.btn { text-decoration: none; }
 /* 제목이 두 줄이 되어도 버튼은 첫 줄에 맞춘다 */
 .detail-hero .hero-title { align-items: flex-start; }
 .detail-hero h1 { flex: 1; padding: 8px 0; font-size: 22px; line-height: 28px; word-break: keep-all; overflow-wrap: anywhere; }
-.detail-admin {
-  flex: none; min-height: 40px; margin: 2px 0 0 2px; padding: 0 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.16);
-  color: #fff; font-size: 15px; font-weight: 700; text-decoration: none; display: flex; align-items: center;
-}
 @media (max-width: 379px) {
   .detail-hero h1 { font-size: 20px; }
-  .detail-admin { padding: 0 9px; font-size: 14px; }
 }
 
 /* 머리띠에 걸쳐 놓이는 날짜 카드 */
@@ -684,11 +679,8 @@ a.btn { text-decoration: none; }
 .ticket--shared { margin: 0; }
 .ticket-title { font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
 .ticket-place { word-break: keep-all; overflow-wrap: anywhere; }
-/* 도장과 글자가 겹치지 않게 비켜 준다 */
-.ticket--attend .ticket-place { padding-right: 70px; }
 .ticket .card-foot { margin-top: 7px; }
 .ticket-info small { font-size: 14px; color: var(--color-neutral-700); }
-.ticket-wait { position: absolute; top: 16px; right: 16px; font-weight: 700; color: #1f7a3d; }
 .ticket .stamp { width: 88px; height: 78px; top: -4px; right: -6px; }
 
 /* 참석을 누르면 도장이 카드에 쾅 찍힌다 */
@@ -714,26 +706,139 @@ a.btn { text-decoration: none; }
   100% { opacity: 0; transform: scale(1.5); }
 }
 
+/* 투표하는 입장권. 위는 모임 정보, 아래는 당겨서 투표하는 표다.
+   --tear 뜯긴 정도, --join 다시 붙은 정도, --dim 회색이 된 정도, --shift 옆으로 밀린 거리는 손가락을 따라 바뀐다 */
+.vote-ticket { --notch: 10px; position: relative; margin: -58px 20px 0; }
+.vote-paper { transform: translateX(var(--shift, 0px)); transition: transform 0.28s cubic-bezier(0.3, 1.4, 0.6, 1); }
+.vote-ticket--drag .vote-paper, .vote-ticket--drag .stub { transition: none; }
+/* 종이. 귀퉁이를 파낸 모양 그대로 그림자가 지도록 그림자는 바깥 칸에 준다 */
+.paper { position: absolute; inset: 0; z-index: -1; filter: drop-shadow(0 3px 4px color-mix(in srgb, #283024 20%, transparent)); }
+.paper i { position: absolute; inset: 0; background: #fff; }
+.vote-ticket .ticket { isolation: isolate; margin: 0; overflow: visible; background: none; box-shadow: none; }
+.vote-ticket .ticket-info { overflow: visible; }
+.vote-ticket .ticket .paper i {
+  border-radius: 16px 16px 0 0;
+  -webkit-mask: radial-gradient(circle at 0 100%, #0000 calc(var(--notch) - 0.5px), #000 var(--notch)) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 100%, #0000 calc(var(--notch) - 0.5px), #000 var(--notch)) 100% 0 / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 100%, #0000 calc(var(--notch) - 0.5px), #000 var(--notch)) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 100%, #0000 calc(var(--notch) - 0.5px), #000 var(--notch)) 100% 0 / 51% 100% no-repeat;
+}
+.vote-ticket .vote-people { gap: 2px; font-weight: 700; perspective: 160px; }
+.vote-ticket--attend .ticket-time, .vote-ticket--attend .ticket-place { padding-right: 70px; }
+
+/* 전광판 숫자 */
+.flap {
+  position: relative; display: grid; place-items: center; width: 22px; height: 28px; margin: 0 !important; border-radius: 5px;
+  background: linear-gradient(#39432f 50%, #232b1f 50%); color: var(--color-accent-2-400); font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.flap::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(13, 18, 12, 0.45); }
+
+/* 아래쪽 표 */
+.stub {
+  position: relative; isolation: isolate; height: 92px; transform-origin: 100% 0; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  transition: transform 0.28s cubic-bezier(0.3, 1.4, 0.6, 1);
+  transform: rotate(calc(var(--tear, 0) * -5deg)) translate(calc(var(--tear, 0) * 8px), calc(var(--tear, 0) * 3px));
+}
+.vote-ticket--open .stub { cursor: grab; }
+.vote-ticket--open.vote-ticket--drag .stub { cursor: grabbing; }
+.stub .paper i {
+  background: color-mix(in srgb, #d9ddd0 calc(var(--dim, 0) * 100%), #fff);
+  border-radius: 0 0 16px 16px;
+  -webkit-mask: radial-gradient(circle at 0 0, #0000 calc(var(--notch) - 0.5px), #000 var(--notch)) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 0, #0000 calc(var(--notch) - 0.5px), #000 var(--notch)) 100% 0 / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 0, #0000 calc(var(--notch) - 0.5px), #000 var(--notch)) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 0, #0000 calc(var(--notch) - 0.5px), #000 var(--notch)) 100% 0 / 51% 100% no-repeat;
+}
+.vote-ticket--no { --dim: 1; }
+/* 절취선 */
+.stub::before { content: ''; position: absolute; top: -1px; left: 14px; right: 14px; border-top: 2px dashed var(--color-neutral-400); }
+/* 뜯은 표. 똑바로 놓고, 뜯긴 자리는 점선 자국으로 남긴다 */
+.vote-ticket--attend .stub, .vote-ticket--wait .stub { transform: translateY(calc((1 - var(--join, 0)) * 14px)); }
+.vote-ticket--attend .stub::before, .vote-ticket--wait .stub::before,
+.vote-ticket--attend .ticket::after, .vote-ticket--wait .ticket::after {
+  content: ''; position: absolute; left: 14px; right: 14px; height: 5px; border: 0;
+  background: radial-gradient(circle, var(--color-bg) 1.9px, #0000 2.4px) 0 0 / 8px 5px repeat-x;
+}
+.vote-ticket--attend .stub::before, .vote-ticket--wait .stub::before { top: -2.5px; }
+.vote-ticket--attend .ticket::after, .vote-ticket--wait .ticket::after { bottom: -2.5px; }
+/* 대기 번호표는 아래쪽이 톱니 모양이다 */
+.vote-ticket--wait .stub { height: 122px; }
+.vote-ticket--wait .stub .paper i {
+  --cut: radial-gradient(circle at 0 0, #0000 calc(var(--notch) - 0.5px), #000 var(--notch)) 0 0 / 51% calc(100% - 8px) no-repeat, radial-gradient(circle at 100% 0, #0000 calc(var(--notch) - 0.5px), #000 var(--notch)) 100% 0 / 51% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at bottom, #000 90deg, #0000 0) 0 100% / 16px 8.5px repeat-x;
+  border-radius: 0; -webkit-mask: var(--cut); mask: var(--cut);
+}
+
+.stub-body { position: absolute; inset: 4px 0 0; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 0 18px; color: var(--color-accent-800); }
+.stub-body small { font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--color-neutral-700); }
+.vote-ticket--none .stub-body { gap: 4px; padding: 0 8px; }
+.pull-side {
+  display: flex; align-items: center; gap: 8px; min-width: 104px; min-height: 64px; padding: 0 10px; border: none; border-radius: 12px; background: none;
+  color: inherit; font-size: 21px; font-weight: 800; cursor: inherit; touch-action: pan-y; transition: scale 0.15s, opacity 0.15s;
+}
+.pull-side--yes { justify-content: flex-end; }
+.pull-side--no { color: var(--color-neutral-700); }
+.pull-arrows { flex: none; width: 42px; height: 22px; color: var(--color-accent-400); }
+.pull-side--no .pull-arrows { color: var(--color-neutral-500); transform: scaleX(-1); }
+.vote-ticket--left .pull-side--no, .vote-ticket--right .pull-side--yes { scale: 1.14; }
+.vote-ticket--left .pull-side--yes, .vote-ticket--right .pull-side--no { opacity: 0.25; }
+.grip { display: grid; grid-template-columns: repeat(3, 4px); gap: 5px; }
+.grip i { width: 4px; height: 4px; border-radius: 999px; background: var(--color-neutral-400); }
+
+.stub-field { flex: none; display: flex; flex-direction: column; line-height: 1.2; white-space: nowrap; }
+.stub-field b { font-size: 21px; overflow: hidden; text-overflow: ellipsis; }
+.stub-field--name { flex: 0 1 auto; min-width: 0; }
+.barcode { flex: none; width: 96px; height: 40px; margin-left: auto; color: var(--color-text); }
+.late-stamp {
+  flex: none; margin-left: auto; padding: 3px 9px; border: 3px solid #a4481d; border-radius: 7px; color: #a4481d;
+  font-size: 18px; line-height: 1.3; font-weight: 800; white-space: nowrap; transform: rotate(-7deg); filter: url(#stamp-ink);
+}
+.vote-ticket--wait .stub-body { inset: 14px 0 8px; flex-direction: column; justify-content: center; gap: 0; line-height: 1.1; }
+.vote-ticket--wait .stub-body small { font-size: 14px; font-weight: 700; }
+.wait-no { font-size: 50px; line-height: 1.05; }
+.stub-note { display: flex; flex-direction: column; font-size: 19px; line-height: 1.35; color: var(--color-neutral-800); }
+.stub-note small { font-size: 14px; color: #5b6352; }
+.vote-ticket--none .stub-note { width: 100%; text-align: center; font-size: 17px; }
+.no-stamp {
+  flex: none; padding: 4px 12px; border: 3px double #59604f; border-radius: 8px; color: #59604f;
+  font-size: 21px; line-height: 1.35; font-weight: 800; letter-spacing: 0.12em; text-indent: 0.12em; transform: rotate(-7deg);
+}
+/* 다녀온 모임의 표에 뚫린 구멍 */
+.punch {
+  flex: none; width: 24px; height: 24px; border-radius: 999px; background: var(--color-bg);
+  box-shadow: inset 0 2px 3px rgba(26, 33, 24, 0.38), inset 0 0 0 1px rgba(26, 33, 24, 0.08);
+}
+.stub-body:has(.punch) { gap: 14px; }
+.stub-body:has(.punch) .barcode { width: 66px; opacity: 0.45; }
+
+.stub-back {
+  display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; margin-top: 4px; padding: 0;
+  border: none; background: none; color: var(--color-neutral-700); font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.vote-ticket--attend .stub-back, .vote-ticket--wait .stub-back { margin-top: 18px; }
+.vote-ticket--attend:not(.vote-ticket--open), .vote-ticket--wait:not(.vote-ticket--open) { padding-bottom: 14px; }
+.vote-ticket--no .stub-back { flex-direction: row-reverse; }
+.vote-ticket--no .stub-back svg { transform: scaleX(-1); }
+.vote-ticket--back .stub-back { color: var(--color-accent-600); }
+
+/* 취소한 투표 되돌리기 */
+.undo-toast {
+  position: fixed; left: 50%; bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px); transform: translateX(-50%);
+  width: calc(100% - 40px); max-width: 440px; z-index: 25; display: flex; align-items: center; justify-content: space-between;
+  min-height: 52px; padding: 0 6px 0 18px; border-radius: 14px; background: var(--color-neutral-900); color: #fff; font-size: 16px; font-weight: 600; box-shadow: var(--shadow-lg);
+}
+.undo-toast button { min-height: 44px; padding: 0 14px; border: none; background: none; color: var(--color-accent-2-400); font-size: 16px; font-weight: 700; cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vote-paper, .stub, .pull-side { transition: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flap--tick { animation: flap 0.42s ease-out; }
+  .pull-arrows path { animation: pull-hint 1.5s infinite; }
+  .pull-arrows path:nth-child(2) { animation-delay: 0.15s; }
+  .stub-body--new { animation: stub-slip 0.4s ease-out; }
+}
+@keyframes flap { 45% { transform: rotateX(-88deg); } 55% { transform: rotateX(88deg); } }
+@keyframes pull-hint { 0%, 60%, 100% { opacity: 0.4; } 30% { opacity: 1; } }
+@keyframes stub-slip { 0% { opacity: 0; transform: translateY(-22px); } }
+
 .detail { gap: 14px; }
 .center { text-align: center; }
-.vote-buttons { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; }
-.vote-btn {
-  display: flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 84px; padding: 10px 14px; border-radius: 14px;
-  border: 2px solid var(--color-neutral-400); background: var(--color-neutral-100); color: var(--color-text);
-  cursor: pointer; text-align: left;
-}
-.vote-btn > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.vote-btn strong { font-size: 22px; }
-.vote-btn > span > span { font-size: 15px; font-weight: 700; text-wrap: pretty; }
-.vote-btn svg { flex: none; }
-.vote-btn--attend { border-color: var(--color-accent-600); color: var(--color-accent-700); }
-.vote-btn--attend.vote-btn--on { background: var(--color-accent-600); border-color: var(--color-accent-600); color: #fff; }
-.vote-btn--attend.vote-btn--wait { background: var(--color-neutral-800); border-color: var(--color-neutral-800); color: #fff; }
-.vote-btn--no.vote-btn--on { background: var(--color-neutral-800); border-color: var(--color-neutral-800); color: #fff; }
-.vote-btn:disabled { cursor: not-allowed; background: var(--color-neutral-200); border-color: var(--color-neutral-300); color: var(--color-neutral-700); }
-.vote-btn.vote-btn--on:disabled { background: var(--color-neutral-600); border-color: var(--color-neutral-600); color: #fff; }
-
 .link-btn {
   align-self: flex-start; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px;
   border: none; background: transparent; color: var(--color-accent-700); font-size: 17px; font-weight: 700;
@@ -763,9 +868,11 @@ a.btn { text-decoration: none; }
 .late-box .late-warn { font-weight: 700; color: var(--color-accent-900); }
 
 .roster { gap: 12px; padding: 18px; }
-.roster-head { display: flex; align-items: baseline; justify-content: space-between; }
-.roster-head h2 { font-size: 21px; }
-.roster-head span { font-size: 16px; font-weight: 700; color: var(--color-neutral-800); }
+.roster-tabs { background: var(--color-neutral-200); }
+.roster-tabs button { min-height: 46px; font-size: 16px; color: var(--color-neutral-800); white-space: nowrap; }
+.roster-tabs button[aria-selected='true'] { color: var(--color-accent-800); box-shadow: var(--shadow-sm); }
+.roster-extra { font-size: 15px; font-weight: 700; color: var(--color-neutral-800); padding: 0 6px; }
+.roster-none { padding: 8px 6px; }
 .attend-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; }
 .attend-row { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 6px; border-radius: 12px; }
 /* 늦참 시각이나 데려온 회원이 붙는 줄은 한 줄을 다 쓴다 */
@@ -778,15 +885,7 @@ a.btn { text-decoration: none; }
 .attend-row--me .attend-no { background: var(--color-accent-600); color: #fff; }
 .attend-name { flex: 1; min-width: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .attend-note { flex: none; font-size: 15px; color: var(--color-neutral-700); font-weight: 400; }
-.folds { display: flex; flex-direction: column; margin-top: 4px; }
-.fold { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-top: 1px solid var(--color-neutral-300); }
-.fold:last-child { padding-bottom: 0; }
-.fold-head { display: flex; justify-content: space-between; font-size: 17px; font-weight: 700; }
-.fold-head span:last-child { font-size: 15px; color: var(--color-neutral-700); }
-.fold-body { display: flex; flex-wrap: wrap; gap: 6px; }
 .fold-none { font-size: 15px; color: var(--color-neutral-700); }
-.name-chip { padding: 6px 12px; border-radius: 10px; background: var(--color-neutral-200); color: var(--color-neutral-900); font-size: 16px; }
-.name-chip--me { background: var(--color-accent-2-200); color: var(--color-accent-2-900); font-weight: 700; }
 
 /* 공지 */
 .notes { border: 1.5px solid var(--color-accent-2-500); border-radius: 14px; background: var(--color-accent-2-100); overflow: hidden; }
@@ -1015,11 +1114,23 @@ a.btn { text-decoration: none; }
   .ticket { grid-template-columns: 76px minmax(0, 1fr); }
   .ticket .day-date strong { font-size: 40px; }
   .ticket-info { padding: 14px 12px 14px 4px; }
-  .ticket--attend .ticket-place { padding-right: 62px; }
+  .vote-ticket--attend .ticket-time, .vote-ticket--attend .ticket-place { padding-right: 62px; }
+  .stub-body { gap: 12px; padding: 0 12px; }
+  .stub-field b { font-size: 19px; }
+  .barcode { width: 66px; }
+  .late-stamp { padding: 3px 6px; font-size: 15px; }
+  .pull-side { min-width: 92px; padding: 0 6px; font-size: 19px; }
+  .pull-arrows { width: 36px; }
+  .stub-body:has(.punch) .barcode { display: none; }
+  .stub-body:has(.punch) .punch { margin-left: auto; }
 }
 @media (max-width: 339px) {
   .ticket .card-due { font-size: 13px; letter-spacing: -0.6px; }
   .ticket .vote-people svg { margin-right: 3px; }
+  .flap { width: 17px; height: 25px; font-size: 16px; }
+  .roster { padding: 14px 12px; }
+  .roster-tabs { gap: 2px; padding: 3px; }
+  .roster-tabs button { font-size: 15px; letter-spacing: -0.3px; }
   .attend-list { grid-template-columns: minmax(0, 1fr); }
   .extra-btn { font-size: 14px; letter-spacing: -0.4px; }
   .extra-btn svg { display: none; }

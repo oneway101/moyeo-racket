@@ -1,5 +1,6 @@
 import type { Meeting } from '../data/meetings'
 import { DAY_MS, dateParts, formatKst, toneOf } from '../data/time'
+import { FlapCount } from './FlapCount'
 import { PersonIcon } from './Icons'
 
 /** 카드 왼쪽의 날짜 칸. 위에서부터 월, 일, 요일이다 */
@@ -19,10 +20,12 @@ interface FootProps {
   meeting: Meeting
   attendCount: number
   now: number
+  /** 참석 인원을 전광판 숫자로 보여줄지 */
+  flap?: boolean
 }
 
 /** 카드 맨 아랫줄. 마감 시각과 참석 인원. 마감이 24시간 안쪽일 때만 빨갛다. 대기 인원은 명단에서 보여준다 */
-export function CardFoot({ meeting: m, attendCount, now }: FootProps) {
+export function CardFoot({ meeting: m, attendCount, now, flap }: FootProps) {
   const ready = m.status === 'ready'
   const soon = m.status === 'open' && new Date(m.closesAt).getTime() - now < DAY_MS
   const people = m.capacity ? `${attendCount}/${m.capacity}` : `${attendCount}명`
@@ -35,8 +38,8 @@ export function CardFoot({ meeting: m, attendCount, now }: FootProps) {
         <span className="vote-people">{m.capacity ? `정원 ${m.capacity}명` : '정원 없음'}</span>
       ) : (
         <span className="vote-people" role="img" aria-label={`참석 ${people}`}>
-          <PersonIcon size={14} />
-          <b>{attendCount}</b>{m.capacity ? `/${m.capacity}` : '명'}
+          {flap ? <FlapCount value={attendCount} /> : <><PersonIcon size={14} /><b>{attendCount}</b></>}
+          {m.capacity ? `/${m.capacity}` : '명'}
         </span>
       )}
     </span>
