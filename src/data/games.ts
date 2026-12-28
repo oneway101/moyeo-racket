@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { displayName, useClubs } from './clubs'
-import type { Game, Player } from './draw'
+import type { Game, Player, PreviewGame } from './draw'
 import type { Meeting } from './meetings'
 import { call, refresh, supabase, useVersion } from './supabase'
 
@@ -81,9 +81,38 @@ export const saveScore = (gameId: string, sa: number, sb: number) =>
     return r !== null
   })
 
-/** 고른 사람으로 대진표를 새로 만든다. 적은 점수는 지워진다 */
-export const remakeDraw = (meetingId: string, people: DrawEdit[]) =>
-  call('remake_draw', {
-    p_meeting: meetingId,
-    p_people: people.map((p) => (p.id ? { person: p.id, out: p.out, seed: p.seed } : { name: p.name, out: p.out, seed: p.seed })),
-  }).then((r) => r !== null)
+/** 손보기에서 보여줄 한 사람의 순번과 지난 기록 */
+export interface DrawRecord {
+  person: string
+  no: number
+  played: number
+  won: number
+}
+
+/** 대진표에 든 사람의 순번과 지난 기록. 운영진만 읽을 수 있고, 읽는 동안에는 null이다 */
+export function useDrawRecords(meetingId: string | null): DrawRecord[] | null {
+  const version = useVersion()
+  const [records, setRecords] = useState<{ meeting: string; list: DrawRecord[] } | null>(null)
+  useEffect(() => {
+    if (!meetingId) return
+    let alive = true
+    supabase.rpc('draw_records', { p_meeting: meetingId }).then(({ data }) => {
+      if (alive && data) setRecords({ meeting: meetingId, list: data })
+    })
+    return () => {
+      alive = false
+    }
+  }, [meetingId, version])
+  return records?.meeting === meetingId ? records.list : null
+}
+
+const peopleArg = (people: DrawEdit[]) =>
+  people.map((p) => (p.id ? { person: p.id, out: p.out, seed: p.seed } : { name: p.name, out: p.out, seed: p.seed }))
+
+/** 고른 사람으로 만들면 나올 대진표. 저장하지 않는다 */
+export const previewDraw = (meetingId: string, people: DrawEdit[]) =>
+  call<PreviewGame[]>('preview_draw', { p_meeting: meetingId, p_people: peopleArg(people) })
+
+/** 미리 본 대로 대진표를 새로 만든다. 적은 점수는 지워진다. 그사이 바뀌어 미리 본 것과 달라졌으면 만들지 않는다 */
+export const remakeDraw = (meetingId: string, people: DrawEdit[], seen: PreviewGame[]) =>
+  call('remake_draw', { p_meeting: meetingId, p_people: peopleArg(people), p_seen: seen }).then((r) => r !== null)

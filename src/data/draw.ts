@@ -52,6 +52,12 @@ export interface Game {
   by: string
 }
 
+/** 미리 보기의 한 게임. 사람은 previewKey로 적혀 있다 */
+export type PreviewGame = Pick<Game, 'group' | 'round' | 'court' | 'a' | 'b'>
+
+/** 그날 더한 사람은 만들 때마다 id가 달라서 서버가 이름으로 적어 준다 */
+export const previewKey = (p: { id: string | null; name: string }) => (p.id && !p.id.startsWith('add:') ? p.id : `add:${p.name}`)
+
 export const isDone = (g: Game) => g.sa !== null && g.sb !== null
 export const sideOf = (g: Game, id: string): 'a' | 'b' | null => (g.a.includes(id) ? 'a' : g.b.includes(id) ? 'b' : null)
 

@@ -1,14 +1,17 @@
 import { useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { DrawPreview } from '../../components/DrawPreview'
 import { Hero } from '../../components/Hero'
 import { Sheet } from '../../components/Sheet'
 import { Splash } from '../../components/Splash'
-import { DRAW_MIN, groupsText, groupSizes, isDone, roundCount, seedMax, usableCourts, WALK_IN_NAME_MAX } from '../../data/draw'
-import { remakeDraw, useDraw } from '../../data/games'
+import { DRAW_MIN, groupsText, groupSizes, isDone, roundCount, courtLabels, previewKey, seedMax, usableCourts, WALK_IN_NAME_MAX, type PreviewGame } from '../../data/draw'
+import { previewDraw, remakeDraw, useDraw, useDrawRecords, type DrawRecord } from '../../data/games'
 import { useMeetings } from '../../data/meetings'
 import { useVotes } from '../../data/votes'
 
-/** 운영진의 대진표 손보기. 오지 않은 사람을 빼고, 갑자기 온 사람을 더하고, 시드를 골라 새로 만든다 */
+const recordText = (r?: DrawRecord) => (r?.played ? `${r.won}승 ${r.played - r.won}패` : '기록 없음')
+
+/** 운영진의 대진표 손보기. 오지 않은 사람을 빼고, 갑자기 온 사람을 더하고, 시드를 고르고, 미리 본 뒤에 새로 만든다 */
 export function DrawEditPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -24,33 +27,41 @@ export function DrawEditPage() {
   const [typed, setTyped] = useState('')
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [preview, setPreview] = useState<PreviewGame[] | null>(null)
   const [made, setMade] = useState(false)
+  // 휴대폰의 뒤로 가기로도 미리 보기에서 손보기로 돌아온다
+  const [params] = useSearchParams()
+  const records = useDrawRecords(id ?? null)
 
   if (loading) return <Splash />
   if (!meeting) return <Navigate to="/admin/meetings" replace />
   const back = `/admin/meetings/${meeting.id}`
   if (!meeting.gamesOn || meeting.status !== 'closed' || meeting.canceledAt) return <Navigate to={back} replace />
-  if (!draw || !loaded) return <Splash />
+  if (!draw || !loaded || !records) return <Splash />
   if (rosterOf(meeting).canceled) return <Navigate to={back} replace />
 
-  // 저장된 시드가 순서대로 먼저 오고 나머지는 이름순이다. 고르는 동안에는 줄이 움직이지 않는다
-  const saved = [...draw.players].sort((a, b) => (a.seed ?? Infinity) - (b.seed ?? Infinity) || a.name.localeCompare(b.name, 'ko'))
+  // 시드가 아닌 사람은 서버가 정한 순번대로고, 그날 더한 사람은 이름순으로 맨 뒤다. 서버(rank_people)와 같아야 한다
+  const recordOf = new Map(records.map((r) => [r.person, r]))
   const people = [
-    ...added.map((p) => ({ ...p, id: null, note: '추가' })),
-    ...saved.map((p) => ({ id: p.id, key: p.id, name: p.name, out: outs[p.id] ?? p.out, note: p.added ? '추가' : p.guestOf ? `${p.guestOf} 게스트` : '' })),
+    ...draw.players.filter((p) => !p.added).sort((a, b) => (recordOf.get(a.id)?.no ?? 0) - (recordOf.get(b.id)?.no ?? 0))
+      .map((p) => ({ id: p.id as string | null, key: p.id, name: p.name, out: outs[p.id] ?? p.out, note: p.guestOf ? `${p.guestOf} 게스트` : recordText(recordOf.get(p.id)) })),
+    ...[
+      ...draw.players.filter((p) => p.added).map((p) => ({ id: p.id as string | null, key: p.id, name: p.name, out: outs[p.id] ?? p.out, note: '추가' })),
+      ...added.map((p) => ({ ...p, id: null, note: '추가' })),
+    ].sort((a, b) => (a.name < b.name ? -1 : 1)),
   ]
   const playing = people.filter((p) => !p.out)
   const n = playing.length
-  const order = (seedOrder ?? saved.filter((p) => p.seed).map((p) => p.id)).filter((key) => playing.some((p) => p.key === key))
+  const order = (seedOrder ?? draw.players.filter((p) => p.seed).sort((a, b) => a.seed! - b.seed!).map((p) => p.id)).filter((key) => playing.some((p) => p.key === key))
   const seeds = order.length
   const seedNo = (key: string) => order.indexOf(key) + 1
   const max = seedMax(n)
   const groups = groupSizes(n).length
   const scores = draw.games.filter(isDone).length
-  const cant = n < DRAW_MIN || seeds > max || made || busy
+  const cant = n < DRAW_MIN || seeds > max || busy
+  const ordered = [...order.map((key) => playing.find((p) => p.key === key)!), ...playing.filter((p) => !seedNo(p.key))]
 
   const flip = (p: (typeof people)[number]) => {
-    setMade(false)
     setSeedOrder(order.filter((key) => key !== p.key))
     if (p.id) setOuts((prev) => ({ ...prev, [p.key]: !p.out }))
     else setAdded((prev) => prev.map((x) => (x.key === p.key ? { ...x, out: !p.out } : x)))
@@ -58,41 +69,106 @@ export function DrawEditPage() {
   // 누른 순서대로 다음 번호를 받는다. 빼면 뒤의 번호가 하나씩 당겨진다
   const pickSeed = (key: string) => {
     if (!seedNo(key) && seeds >= max) return
-    setMade(false)
     setSeedOrder(seedNo(key) ? order.filter((x) => x !== key) : [...order, key])
   }
   const name = typed.trim()
   const taken = people.some((p) => p.name === name)
   const add = () => {
     if (!name || taken) return
-    setMade(false)
     setAdded((prev) => [{ key: `new-${name}`, name, out: false }, ...prev])
     setTyped('')
   }
-  const make = async () => {
+  const edits = people.map((p) => ({ id: p.id, name: p.name, out: p.out, seed: seedNo(p.key) || null }))
+  const look = async () => {
     setBusy(true)
-    const done = await remakeDraw(meeting.id, people.map((p) => ({ id: p.id, name: p.name, out: p.out, seed: seedNo(p.key) || null })))
+    const games = await previewDraw(meeting.id, edits)
     setBusy(false)
-    setAsking(false)
-    if (!done) return
-    setOuts({})
-    setSeedOrder(null)
-    setAdded([])
-    setMade(true)
+    if (games) setPreview(games)
+    return !!games
   }
+  const toPreview = async () => {
+    if (!(await look())) return
+    setMade(false)
+    navigate('?preview')
+    window.scrollTo(0, 0)
+  }
+  const make = async () => {
+    setAsking(false)
+    setBusy(true)
+    const done = await remakeDraw(meeting.id, edits, preview!)
+    setBusy(false)
+    // 그사이 바뀌었으면 바뀐 대진표를 보여준다
+    if (!done) return void look()
+    setMade(true)
+    setOuts({})
+    setAdded([])
+    setSeedOrder(null)
+  }
+
+  const count = (
+    <p className="draw-count">
+      <strong>{n}명</strong>
+      <span>
+        {n < DRAW_MIN ? `${DRAW_MIN}명부터 칠 수 있어요`
+          : groups > 1 ? `${groupsText(groups)}로 나눠요`
+          : `${usableCourts(n, meeting.courts)}코트 ${roundCount(n, meeting.courts)}라운드`}
+      </span>
+    </p>
+  )
+
+  if (preview && params.has('preview')) {
+    return (
+      <>
+        <Hero title="대진표 미리 보기" dark onBack={() => navigate(-1)} backLabel="손보기로 돌아가기">{count}</Hero>
+        <div className="section draw-edit">
+          <p className="hint center" role="status">{made ? '이제 회원에게 이 대진표가 보여요' : '아직 회원에게는 보이지 않아요'}</p>
+          <DrawPreview games={preview} people={ordered.map((p) => ({ key: previewKey(p), name: p.name, seed: seedNo(p.key) }))} labels={courtLabels(meeting)} />
+        </div>
+        <div className="draw-go draw-go--two">
+          <button className="btn btn--ghost" onClick={() => navigate(-1)}>더 고치기</button>
+          <button className="btn btn--primary" disabled={made || cant} onClick={() => (scores > 0 ? setAsking(true) : void make())}>
+            {made ? '대진표를 정했어요' : '이 대진표로 정하기'}
+          </button>
+        </div>
+        {asking && (
+          <Sheet title="대진표를 새로 정할까요?" onClose={() => setAsking(false)}>
+            <p className="sheet-text">지금까지 적은 점수 {scores}개는 지워지고 되돌릴 수 없어요.</p>
+            <button className="btn btn--primary" autoFocus onClick={() => setAsking(false)}>그대로 둘게요</button>
+            <button className="btn btn--danger-outline" disabled={busy} onClick={() => void make()}>점수 지우고 새로 정하기</button>
+          </Sheet>
+        )}
+      </>
+    )
+  }
+
+  const row = (p: (typeof people)[number]) => {
+    const seed = seedNo(p.key) > 0
+    return (
+      <li key={p.key} className={p.out ? 'draw-person draw-person--out' : seed ? 'draw-person draw-person--seed' : 'draw-person'}>
+        <b>{!p.out && ordered.indexOf(p) + 1}</b>
+        <span><strong>{p.name}</strong><small>{p.note}</small></span>
+        {!p.out && (
+          <button className="draw-star" aria-pressed={seed} aria-label={`${p.name} 시드`} disabled={!seed && seeds >= max} onClick={() => pickSeed(p.key)}>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" strokeWidth="2" strokeLinejoin="round">
+              <path d="M12 3.6l2.6 5.3 5.8.85-4.2 4.1 1 5.8-5.2-2.75-5.2 2.75 1-5.8-4.2-4.1 5.8-.85z" />
+            </svg>
+          </button>
+        )}
+        <button className="draw-flip" aria-label={`${p.name} ${p.out ? '되돌리기' : '빼기'}`} onClick={() => flip(p)}>
+          {p.out ? '되돌리기' : '빼기'}
+        </button>
+      </li>
+    )
+  }
+  const sections = [
+    { title: '시드', hint: max ? `별을 누른 순서 · ${max}명까지` : '6명부터 고를 수 있어요', list: ordered.slice(0, seeds) },
+    { title: '나머지', hint: '지난 기록 순서', list: ordered.slice(seeds) },
+    { title: '안 온 사람', hint: '', list: people.filter((p) => p.out) },
+  ]
 
   return (
     <>
-      <Hero title="대진표 손보기" dark onBack={() => navigate(back)} backLabel="모임 관리로 돌아가기">
-        <p className="draw-count">
-          <strong>{n}명</strong>
-          <span>
-            {n < DRAW_MIN ? `${DRAW_MIN}명부터 칠 수 있어요`
-              : groups > 1 ? `${groupsText(groups)}로 나눠요`
-              : `${usableCourts(n, meeting.courts)}코트 ${roundCount(n, meeting.courts)}라운드`}
-          </span>
-        </p>
-      </Hero>
+      <Hero title="대진표 손보기" dark onBack={() => navigate(back)} backLabel="모임 관리로 돌아가기">{count}</Hero>
 
       <div className="section draw-edit">
         <form
@@ -112,53 +188,21 @@ export function DrawEditPage() {
           <button type="submit" className="btn btn--ghost btn--small">더하기</button>
         </form>
         {name && taken && <span className="field-error" role="alert">같은 이름이 있어요. 구별되게 적어 주세요</span>}
-        <p className="draw-seeds">
-          {!meeting.seedsByHand && seeds > 0 && !seedOrder
-            ? '지금까지 게임 기록 순서대로 시드를 정했어요. 별을 눌러 바꿀 수 있어요.'
-            : '별을 누른 순서대로 1번 시드부터 정해져요. 시드끼리는 파트너가 되지 않아요.'}{' '}
-          <b>{max ? `${seeds}명 골랐고 ${max}명까지예요.` : '6명부터 고를 수 있어요.'}</b>
-        </p>
-        <ul className="card draw-people" aria-label="참석한 사람">
-          {people.map((p) => (
-            <li key={p.key} className={p.out ? 'draw-person draw-person--out' : 'draw-person'}>
-              <span><strong>{p.name}</strong><small>{p.out ? '안 왔어요' : p.note}</small></span>
-              {!p.out && (
-                <button
-                  className="draw-star"
-                  aria-pressed={seedNo(p.key) > 0}
-                  aria-label={`${p.name} ${seedNo(p.key) ? `${seedNo(p.key)}번 시드` : '시드'}`}
-                  onClick={() => pickSeed(p.key)}
-                >
-                  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" strokeWidth="2" strokeLinejoin="round">
-                    <path d="M12 3.6l2.6 5.3 5.8.85-4.2 4.1 1 5.8-5.2-2.75-5.2 2.75 1-5.8-4.2-4.1 5.8-.85z" />
-                  </svg>
-                  {seedNo(p.key) > 0 && <b>{seedNo(p.key)}</b>}
-                </button>
-              )}
-              <button className="draw-flip" aria-label={`${p.name} ${p.out ? '되돌리기' : '빼기'}`} onClick={() => flip(p)}>
-                {p.out ? '되돌리기' : '빼기'}
-              </button>
-            </li>
-          ))}
-        </ul>
+        {sections.filter((s, i) => i === 0 || s.list.length > 0).map((s) => (
+          <section key={s.title} className="card draw-people" aria-label={s.title}>
+            <div className="draw-people-head"><h2>{s.title}</h2><span>{s.hint}</span></div>
+            <ul>{s.list.map(row)}</ul>
+          </section>
+        ))}
       </div>
 
       <div className="draw-go">
-        <button className="btn btn--primary" disabled={cant} onClick={() => (scores > 0 ? setAsking(true) : void make())}>
-          {made ? '새 대진표를 만들었어요'
-            : n < DRAW_MIN ? `${DRAW_MIN}명부터 만들 수 있어요`
+        <button className="btn btn--primary" disabled={cant} onClick={() => void toPreview()}>
+          {n < DRAW_MIN ? `${DRAW_MIN}명부터 만들 수 있어요`
             : seeds > max ? `시드를 ${max}명까지 줄여 주세요`
-            : `${n}명으로 다시 만들기`}
+            : '대진표 미리 보기'}
         </button>
       </div>
-
-      {asking && (
-        <Sheet title="대진표를 다시 만들까요?" onClose={() => setAsking(false)}>
-          <p className="sheet-text">{n}명으로 번호를 새로 뽑아요. 지금까지 적은 점수 {scores}개는 지워지고 되돌릴 수 없어요.</p>
-          <button className="btn btn--primary" autoFocus onClick={() => setAsking(false)}>그대로 둘게요</button>
-          <button className="btn btn--danger-outline" disabled={busy} onClick={() => void make()}>점수 지우고 다시 만들기</button>
-        </Sheet>
-      )}
     </>
   )
 }

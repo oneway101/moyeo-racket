@@ -1,6 +1,7 @@
 -- 게임 대진표와 점수 시험. 끝에 일부러 오류를 내어 모두 되돌린다. 결과는 오류 메시지의 "RESULT"에 담겨 나온다.
 do $test$
 declare
+  games_was jsonb; pick jsonb; seen jsonb;
   u uuid[] := array(select gen_random_uuid() from generate_series(1, 14)); x uuid := gen_random_uuid();
   club uuid; mt uuid; few uuid; soon uuid; tpl uuid; big uuid; g games; n int; k int; c int; t text; before_ text; s text; log text := '';
   plain jsonb; bad text := '';
@@ -164,6 +165,26 @@ begin
   log := log || case when t = '1,2' then 'ok best-first-when-fewer; ' else 'FAIL fewer-seeds ' || coalesce(t, '-') || '; ' end;
   perform set_config('request.jwt.claims', json_build_object('sub', u[1], 'role', 'authenticated')::text, true);
   perform remake_draw(soon, jsonb_build_array(jsonb_build_object('person', u[1], 'seed', null), jsonb_build_object('person', u[4], 'seed', 1), jsonb_build_object('person', u[2], 'seed', 2)));
+  -- 순번: 승률과 득실차 순이고 기록이 없는 사람은 뒤, 더한 사람은 맨 뒤다
+  select string_agg(coalesce(array_position(u, (r->>'person')::uuid)::text, '?'), ',' order by (r->>'no')::int) into t from jsonb_array_elements(draw_records(soon)) r;
+  log := log || case when t ~ '^5,1,2,3,4,[678],[678],[678]$' then 'ok order-from-record; ' else 'FAIL order ' || coalesce(t, '-') || '; ' end;
+  -- 미리 보기는 아무것도 바꾸지 않고, 정하면 미리 본 그대로 만들어진다
+  select jsonb_agg(to_jsonb(gg) order by gg.no) into games_was from games gg where meeting_id = soon;
+  pick := jsonb_build_array(jsonb_build_object('person', u[4], 'seed', 1), jsonb_build_object('person', u[2], 'seed', 2), jsonb_build_object('person', u[6], 'out', true), jsonb_build_object('name', '나중'), jsonb_build_object('name', '가장'));
+  seen := preview_draw(soon, pick);
+  select count(*) into n from game_players where meeting_id = soon and person like 'add:%';
+  log := log || case when n = 0 and games_was = (select jsonb_agg(to_jsonb(gg) order by gg.no) from games gg where meeting_id = soon) then 'ok preview-changes-nothing; ' else 'FAIL preview-changed; ' end;
+  log := log || case when jsonb_array_length(seen) = 9 and seen = preview_draw(soon, pick) then 'ok preview-same-each-time; ' else 'FAIL preview-differs; ' end;
+  begin perform remake_draw(soon, pick, '[]'); log := log || 'FAIL unseen; '; exception when others then log := log || 'ok changed-since-preview; '; end;
+  perform remake_draw(soon, pick, seen);
+  -- 9명 표의 시드 번호는 1, 4, 8이라 나머지는 순번대로 2, 3, 5, 6, 7, 8, 9번을 받는다
+  select string_agg(coalesce(array_position(u, p.user_id)::text, p.name) || '-' || p.slot, ',' order by p.slot) into t from game_players p where meeting_id = soon and not out;
+  log := log || case when t ~ '^4-1,5-2,1-3,2-4,3-5,[78]-6,[78]-7,가장-8,나중-9$' then 'ok rest-in-order; ' else 'FAIL rest ' || coalesce(t, '-') || '; ' end;
+  perform set_config('request.jwt.claims', json_build_object('sub', u[2], 'role', 'authenticated')::text, true);
+  begin perform preview_draw(soon, '[]'); log := log || 'FAIL member-preview; '; exception when others then log := log || 'ok member-cannot-preview; '; end;
+  begin perform draw_records(soon); log := log || 'FAIL member-records; '; exception when others then log := log || 'ok member-cannot-see-records; '; end;
+  perform set_config('request.jwt.claims', json_build_object('sub', u[1], 'role', 'authenticated')::text, true);
+  delete from game_players where meeting_id = soon and person like 'add:%'; update game_players set out = false where meeting_id = soon;
   delete from votes where meeting_id = soon and user_id = u[8]; perform ensure_draw(soon);
   select string_agg(array_position(u, user_id)::text, ',' order by seed) into t from game_players where meeting_id = soon and seed is not null;
   log := log || case when t = '4,2' then 'ok hand-picked-stay; ' else 'FAIL hand ' || coalesce(t, '-') || '; ' end;
